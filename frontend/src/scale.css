@@ -224,26 +224,7 @@ html[data-ui] .history-card-actions {
   border-radius: 14px;
 }
 
-.theme-loader-word {
-  font-size: 34px;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  line-height: 1.1;
-}
-
-.theme-loader--ledger .theme-loader-word {
-  font-family: Georgia, "Times New Roman", Times, serif;
-  font-weight: 700;
-  letter-spacing: 0;
-}
-
-.theme-loader-sub {
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  opacity: 0.85;
-}
+/* wordmark: see Wordmark component */
 
 .theme-loader-bar {
   width: 180px;
@@ -258,8 +239,10 @@ html[data-ui] .history-card-actions {
 .theme-loader-bar span {
   display: block;
   height: 100%;
-  width: 0;
+  width: 100%;
   background: currentColor;
+  transform: scaleX(0);
+  transform-origin: left center;
   animation: theme-loader-progress 0.8s linear forwards;
 }
 
@@ -271,7 +254,7 @@ html[data-ui] .history-card-actions {
 
 @keyframes theme-loader-progress {
   to {
-    width: 100%;
+    transform: scaleX(1);
   }
 }
 
@@ -284,6 +267,309 @@ html[data-ui] .history-card-actions {
 
   .theme-loader-bar span {
     animation: none;
-    width: 100%;
+    transform: scaleX(1);
+  }
+}
+
+/* ===========================================================================
+   MOTION TUNING (single place to adjust timings)
+   Easings:   --ease-out-expo  entrances/bars (cubic-bezier(0.22,1,0.36,1))
+              --ease-spring    hover/press     (cubic-bezier(0.3,1.25,0.4,1))
+   Durations: entrances 450ms, staggers 60ms steps, hovers/press 200-250ms,
+              route transition 500ms, theme loader 850ms (450ms reduced),
+              splash 600+300ms, hero ambient loop 6s (only infinite motion,
+              Overview only). Everything else is one-shot <600ms.
+   Animated properties: opacity/transform/background-color/border-color/
+   color only (plus the health-bar scaleX). No blur/box-shadow/width anim.
+   =========================================================================== */
+
+:root {
+  --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.3, 1.25, 0.4, 1);
+}
+
+/* Shared Wordmark (sidebar / splash / loader / hero label) ---------------- */
+.wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  line-height: 1.1;
+  min-width: 0;
+}
+
+.wordmark-icon {
+  width: 36px;
+  height: 36px;
+  flex: none;
+}
+
+.wordmark--lg .wordmark-icon {
+  width: 64px;
+  height: 64px;
+}
+
+.wordmark-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.wordmark-name {
+  font-weight: 700;
+  font-size: 24px;
+  line-height: 1.1;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.wordmark--lg .wordmark-name {
+  font-size: 34px;
+}
+
+.wordmark--inline .wordmark-name {
+  font-size: 20px;
+}
+
+html[data-ui="frost"] .wordmark-name {
+  font-family: "Inter", "Segoe UI", system-ui, sans-serif;
+  letter-spacing: -0.02em;
+  color: #ffffff;
+}
+
+html[data-ui="frost"][data-theme="light"] .wordmark-name {
+  color: var(--ink);
+}
+
+html[data-ui="ledger"] .wordmark-name {
+  font-family: Georgia, "Times New Roman", Times, serif;
+  letter-spacing: 0;
+}
+
+.wordmark-sub {
+  font-size: 13px;
+  line-height: 1.25;
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+
+html[data-ui="frost"] .wordmark-sub {
+  font-family: "Inter", "Segoe UI", system-ui, sans-serif;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+html[data-ui="frost"][data-theme="light"] .wordmark-sub {
+  color: var(--ink-3);
+}
+
+html[data-ui="ledger"] .wordmark-sub {
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+}
+
+/* GPU-friendly transitions (no box-shadow/filter/width animation) --------- */
+html[data-ui] .btn {
+  transition:
+    transform 0.22s var(--ease-spring),
+    background-color 0.25s ease,
+    border-color 0.25s ease,
+    color 0.25s ease;
+}
+
+html[data-ui] .history-card {
+  transition:
+    transform 0.25s var(--ease-out-expo),
+    border-color 0.25s ease,
+    background-color 0.25s ease;
+}
+
+/* Sidebar sliding active indicator ------------------------------------------ */
+html[data-ui] .nav-item {
+  position: relative;
+}
+
+html[data-ui] .nav-item::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 7px;
+  bottom: 7px;
+  width: 3px;
+  border-radius: 999px;
+  background: var(--accent);
+  transform: scaleY(0);
+  transform-origin: center;
+  transition: transform 0.25s var(--ease-out-expo);
+}
+
+html[data-ui] .nav-item.is-active::before {
+  transform: scaleY(1);
+}
+
+/* Nothing animates continuously on form pages ------------------------------- */
+html[data-ui] .studio-surface .dropzone-icon,
+html[data-ui] .history-empty-icon,
+html[data-ui] .studio-surface::before,
+html[data-ui] .history-empty::before {
+  animation: none !important;
+}
+
+/* Route transition (branded, ~500ms, skipped under reduced motion) --------- */
+.route-transition {
+  position: fixed;
+  inset: 0;
+  z-index: 250;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  background: var(--bg);
+  opacity: 0;
+  animation: route-fade 0.5s ease forwards;
+  transition: none;
+  will-change: opacity;
+  pointer-events: none;
+}
+
+.route-transition-bar {
+  width: 150px;
+  height: 3px;
+  border-radius: 999px;
+  background: var(--accent);
+  overflow: hidden;
+}
+
+.route-transition-bar span {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--ink);
+  transform: scaleX(0);
+  transform-origin: left center;
+  animation: route-progress 0.5s linear forwards;
+}
+
+@keyframes route-fade {
+  0% {
+    opacity: 0;
+  }
+  36% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes route-progress {
+  to {
+    transform: scaleX(1);
+  }
+}
+
+/* Generation sequence: scan sweep, staged fields, price stamp ------------- */
+html[data-ui] .preview-media {
+  position: relative;
+  overflow: hidden;
+}
+
+html[data-ui] .preview-media::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 3px;
+  background: var(--accent);
+  opacity: 0.9;
+  transform: translateY(-6px);
+  animation: scan-sweep 0.65s var(--ease-out-expo) backwards;
+  pointer-events: none;
+}
+
+@keyframes scan-sweep {
+  from {
+    transform: translateY(-6px);
+  }
+  to {
+    transform: translateY(340px);
+  }
+}
+
+html[data-ui] .health-panel {
+  animation: fade-rise 0.45s var(--ease-out-expo) backwards;
+}
+
+html[data-ui] .preview-card {
+  animation: fade-rise 0.45s var(--ease-out-expo) 0.06s backwards;
+}
+
+html[data-ui] .edit-section {
+  animation: fade-rise 0.45s var(--ease-out-expo) backwards;
+}
+
+html[data-ui] .edit-section:nth-child(2) {
+  animation-delay: 0.14s;
+}
+
+html[data-ui] .edit-section:nth-child(3) {
+  animation-delay: 0.2s;
+}
+
+html[data-ui] .edit-section:nth-child(4) {
+  animation-delay: 0.26s;
+}
+
+html[data-ui] .edit-section:nth-child(5) {
+  animation-delay: 0.32s;
+}
+
+html[data-ui] .preview-price {
+  animation: price-stamp 0.45s var(--ease-spring) backwards;
+}
+
+@keyframes fade-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes price-stamp {
+  from {
+    opacity: 0;
+    transform: scale(1.35);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* Health bar via transform (displayScore JS drives the value) -------------- */
+html[data-ui] .health-bar-fill {
+  width: 100% !important;
+  transform-origin: left center;
+  transition: transform 0.45s var(--ease-out-expo);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-ui] .preview-media::after,
+  html[data-ui] .health-panel,
+  html[data-ui] .preview-card,
+  html[data-ui] .edit-section,
+  html[data-ui] .preview-price {
+    animation: none !important;
   }
 }

@@ -15,6 +15,8 @@ import {
 } from "lucide-react";
 import { lazy, Suspense } from "react";
 import { BASE_URL } from "../api";
+import { useCountUp } from "../useCountUp";
+import Wordmark from "./Wordmark";
 import { formatPrice } from "../price";
 import type { ConfigResponse, SessionListing } from "../types";
 
@@ -106,6 +108,7 @@ export function Dashboard({
             exportAvgSeconds % 60,
           ).padStart(2, "0")}s`;
 
+  const animatedHistoryCount = useCountUp(history.length);
   const maxMb = config?.maxUploadSizeMb ?? 10;
   const formats = (
     config?.allowedExtensions?.length
@@ -132,7 +135,7 @@ export function Dashboard({
         )}
         <div className="hero-main">
           <div className="hero-eyebrow">
-            <span className="brand-word">Pixlist</span> · Product studio
+            <Wordmark uiVersion={uiVersion} variant="inline" /> · Product studio
           </div>
           <h2
             className="hero-title"
@@ -320,7 +323,7 @@ export function Dashboard({
         <div className="overview-strip-item">
           <span className="overview-dot" aria-hidden />
           <span className="overview-strip-label">Session drafts</span>
-          <span className="overview-strip-value">{history.length}</span>
+          <span className="overview-strip-value">{animatedHistoryCount}</span>
         </div>
         <div className="overview-strip-item">
           <Timer size={12} strokeWidth={1.9} aria-hidden />
@@ -385,7 +388,7 @@ export function Dashboard({
               <span className="panel-title-sub">this session</span>
             </div>
             <div className="panel-head-side">
-              <span className="chip">{history.length}</span>
+              <span className="chip">{animatedHistoryCount}</span>
               {history.length > 0 && (
                 <button
                   type="button"

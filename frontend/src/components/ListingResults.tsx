@@ -16,7 +16,13 @@ import {
 } from "lucide-react";
 import { detailStatus, estimateBasis } from "../details";
 import { evaluateListingHealth } from "../healthCheck";
-import { formatPrice, normalizePriceRange } from "../price";
+import {
+  detectPriceCurrency,
+  formatPrice,
+  normalizePriceRange,
+  parsePriceNumbers,
+} from "../price";
+import { useCountUp } from "../useCountUp";
 import type { ProductDetails, ProductListing } from "../types";
 import { toast } from "./Toast";
 
@@ -460,6 +466,28 @@ export function ListingResults({
     () => evaluateListingHealth(draft, details),
     [draft, details],
   );
+
+  // Price count-up: numbers tick toward the estimate (range keeps its
+  // min/max ratio while animating); settles on the formatted price.
+  const priceNumbers = parsePriceNumbers(draft.suggestedPrice);
+  const priceMax = priceNumbers.length ? Math.max(...priceNumbers) : 0;
+  const animatedPriceMax = useCountUp(priceMax, 600, 0);
+  const displayPrice = (() => {
+    const formatted = formatPrice(draft.suggestedPrice);
+    if (!formatted || priceMax === 0 || animatedPriceMax === priceMax)
+      return formatted;
+    const currency = detectPriceCurrency(draft.suggestedPrice);
+    const symbol = currency?.symbol ?? "";
+    const suffix = currency?.code ? ` ${currency.code}` : "";
+    const locale = currency?.locale ?? "en-IN";
+    const fmt = (value: number) =>
+      Math.round(value).toLocaleString(locale);
+    if (priceNumbers.length >= 2) {
+      const ratio = Math.min(...priceNumbers) / priceMax;
+      return `${symbol}${fmt(animatedPriceMax * ratio)} – ${symbol}${fmt(animatedPriceMax)}${suffix}`;
+    }
+    return `${symbol}${fmt(animatedPriceMax)}${suffix}`;
+  })();
   // Animated score meter: count between values over ~450ms (replays on
   // every edit-driven change, lands exactly on the true score). Reduced
   // motion jumps straight to the value.
@@ -817,7 +845,7 @@ export function ListingResults({
         >
           <span
             className={`health-bar-fill is-${healthTone}`}
-            style={{ width: `${displayScore}%` }}
+            style={{ transform: `scaleX(${displayScore / 100})` }}
           />
         </div>
 
@@ -938,11 +966,12 @@ export function ListingResults({
                   AI price estimate · {currency}
                 </div>
                 <div
+                  key={`price-${generatedAt}`}
                   className={`preview-price${
                     draft.suggestedPrice ? "" : " is-empty"
                   }`}
                 >
-                  {formatPrice(draft.suggestedPrice) || "Price pending"}
+                  {displayPrice || "Price pending"}
                 </div>
                 <p className="preview-price-hint">
                   Estimate only · not live market data

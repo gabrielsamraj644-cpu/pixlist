@@ -10,6 +10,7 @@ import {
   Sparkles,
   Trash2,
 } from "lucide-react";
+import { AnimatePresence, motion } from "framer-motion";
 import { formatPrice } from "../price";
 import type { SessionListing } from "../types";
 
@@ -111,13 +112,22 @@ export function History({
         </section>
       ) : (
         <div className="history-grid">
-          {history.map((item) => {
+          <AnimatePresence mode="popLayout" initial={false}>
+          {history.map((item, index) => {
             const tags = tagCount(item.listing.keywords);
             return (
-              <div
+              <motion.div
                 key={item.id}
+                layout
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.96 }}
+                transition={{
+                  duration: 0.32,
+                  delay: Math.min(index * 0.06, 0.3),
+                  ease: [0.22, 1, 0.36, 1],
+                }}
                 className="history-card"
-                data-reveal="true"
               >
                 <button
                   type="button"
@@ -186,9 +196,10 @@ export function History({
                     Delete
                   </button>
                 </div>
-              </div>
+              </motion.div>
             );
           })}
+          </AnimatePresence>
         </div>
       )}
     </div>

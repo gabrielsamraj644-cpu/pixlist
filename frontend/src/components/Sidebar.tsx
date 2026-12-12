@@ -5,6 +5,8 @@ import {
   X,
 } from "lucide-react";
 import type { AppView, ConfigResponse } from "../types";
+import { useCountUp } from "../useCountUp";
+import Wordmark from "./Wordmark";
 
 interface SidebarProps {
   view: AppView;
@@ -75,26 +77,12 @@ export function Sidebar({
   uiVersion = "ledger",
 }: SidebarProps) {
   const status = statusFor(backendOnline, config);
+  const animatedHistoryCount = useCountUp(historyCount);
 
   return (
     <aside className={`sidebar${mobileOpen ? " is-open" : ""}`}>
       <div className="brand">
-        <div className="brand-mark" aria-hidden>
-          <img
-            src={
-              uiVersion === "frost"
-                ? "/pixlist-icon-frost.svg"
-                : "/pixlist-icon.svg"
-            }
-            alt=""
-            width={36}
-            height={36}
-          />
-        </div>
-        <div className="brand-copy">
-          <div className="brand-name">Pixlist</div>
-          <div className="brand-sub">Product studio</div>
-        </div>
+        <Wordmark uiVersion={uiVersion} />
         <button
           type="button"
           className="sidebar-close icon-btn"
@@ -130,7 +118,7 @@ export function Sidebar({
               <span className="nav-text">{item.label}</span>
               {item.view === "history" && historyCount > 0 && (
                 <span className="nav-count" aria-label={`${historyCount} drafts`}>
-                  {historyCount}
+                  {animatedHistoryCount}
                 </span>
               )}
             </button>

@@ -110,17 +110,8 @@ html[data-ui="ledger"] .brand-mark { background: transparent;
   border-radius: 0; }
 html[data-ui="ledger"] .brand-mark img { width: 42px;
   height: 42px; }
-html[data-ui="ledger"] .brand-name { font-family: var(--font-display);
-  font-size: 27px;
-  font-weight: 700;
-  letter-spacing: 0;
-  color: var(--ink); }
-html[data-ui="ledger"] .brand-sub { font-family: var(--font-mono);
-  font-size: 13px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.16em;
-  color: var(--ink-3); }
+
+
 html[data-ui="ledger"] .nav-label { font-family: var(--font-mono);
   font-size: 13px;
   font-weight: 700;
@@ -250,12 +241,7 @@ html[data-ui="ledger"] .hero-eyebrow { font-family: var(--font-mono);
   text-transform: uppercase;
   letter-spacing: 0.14em;
   color: var(--ink-3); }
-html[data-ui="ledger"] .hero-eyebrow .brand-word { font-family: var(--font-display);
-  font-size: 21px;
-  font-weight: 700;
-  text-transform: none;
-  letter-spacing: 0;
-  color: var(--ink); }
+
 html[data-ui="ledger"] .hero-title { font-family: var(--font-display);
   font-size: clamp(38px, 4.4vw, 60px);
   font-weight: 700;
@@ -551,11 +537,7 @@ html[data-ui="ledger"] .stat-card .stat-value, html[data-ui="ledger"] .stat-valu
   font-weight: 800;
   color: var(--ink); }
 html[data-ui="ledger"] .intro-overlay { background: var(--bg) !important; }
-html[data-ui="ledger"] .intro-word { font-family: var(--font-display);
-  font-size: 44px;
-  font-weight: 700;
-  letter-spacing: 0;
-  color: var(--ink); }
+
 html[data-ui="ledger"] .intro-bar { background: var(--surface-soft);
   border: 1.5px solid var(--ink);
   height: 10px; }
@@ -639,9 +621,7 @@ html[data-ui="ledger"][data-theme="dark"] body, html[data-ui="ledger"][data-them
 html[data-ui="ledger"][data-theme="dark"] .hero-landing, html[data-ui="ledger"][data-theme="light"] .hero-landing { background-color: var(--surface);
   border: 1.5px solid var(--ink); }
 html[data-ui="ledger"][data-theme="dark"] .page-banner, html[data-ui="ledger"][data-theme="light"] .page-banner { border-width: 1.5px; }
-html[data-ui="ledger"] [data-reveal] { opacity: 1 !important;
-  transform: none !important;
-  animation: none !important; }
+html[data-ui="ledger"] [data-reveal] { opacity: 1; }
 html[data-ui="ledger"] .nav-label, html[data-ui="ledger"] .sidebar-footer, html[data-ui="ledger"] .workflow-step, html[data-ui="ledger"] .workflow-index, html[data-ui="ledger"] .details-field-hint, html[data-ui="ledger"] .studio-step, html[data-ui="ledger"] .studio-status-label, html[data-ui="ledger"] .details-toggle-sub, html[data-ui="ledger"] .dropzone-meta, html[data-ui="ledger"] .generate-hint, html[data-ui="ledger"] .studio-rail-sub, html[data-ui="ledger"] .studio-stage-sub, html[data-ui="ledger"] .recent-meta, html[data-ui="ledger"] .recent-price-label, html[data-ui="ledger"] .recent-status, html[data-ui="ledger"] .panel-title-sub, html[data-ui="ledger"] .readiness-cell-label, html[data-ui="ledger"] .readiness-session, html[data-ui="ledger"] .overview-strip-label, html[data-ui="ledger"] .hero-eyebrow, html[data-ui="ledger"] .hero-card-kicker, html[data-ui="ledger"] .brand-sub, html[data-ui="ledger"] .breadcrumb, html[data-ui="ledger"] .history-note, html[data-ui="ledger"] .history-card-meta, html[data-ui="ledger"] .history-card-open, html[data-ui="ledger"] .sidebar-status-text, html[data-ui="ledger"] .upload-tip-title, html[data-ui="ledger"] .copy-btn { font-size: 14px; }
 html[data-ui="ledger"] .nav-label, html[data-ui="ledger"] .sidebar-footer, html[data-ui="ledger"] .details-field-hint { color: var(--ink-3); }
 html[data-ui="ledger"] .btn-label, html[data-ui="ledger"] .btn-sm { font-size: 14px; }
@@ -828,7 +808,7 @@ html[data-ui="ledger"] .topbar { padding: 12px 24px 10px; }
 html[data-ui="ledger"] .sidebar { padding: 16px 12px 14px; }
 html[data-ui="ledger"] .brand { padding: 0 4px 14px; }
 html[data-ui="ledger"] .brand-mark img { width: 36px; height: 36px; }
-html[data-ui="ledger"] .brand-name { font-size: 24px; }
+
 html[data-ui="ledger"] .page-title { font-size: var(--fs-h2); }
 html[data-ui="ledger"] .page-banner-copy h1 { font-size: var(--fs-h1); }
 html[data-ui="ledger"] .page-banner { padding: 18px 22px; }
@@ -845,3 +825,95 @@ html[data-ui="ledger"] .btn-sm { padding: 7px 12px; }
 html[data-ui="ledger"] .landing-step { padding: 18px 20px; }
 html[data-ui="ledger"] .landing-steps { margin-top: 20px; }
 html[data-ui="ledger"] .page-content { padding-top: 20px; }
+
+/* Ledger hero: two columns >=1200px, stacked below 1100px ------------------ */
+@media (min-width: 1200px) {
+  html[data-ui="ledger"] .hero-landing {
+    display: grid;
+    grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
+    gap: 28px;
+    align-items: center;
+    padding: 20px 24px;
+  }
+  html[data-ui="ledger"] .hero-main { max-width: none; }
+  html[data-ui="ledger"] .hero-board {
+    margin: 0;
+    padding: 0;
+    border-top: none;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+  html[data-ui="ledger"] .hero-arrow { transform: rotate(90deg); }
+  html[data-ui="ledger"] .hero-photo img { height: 150px; }
+}
+
+@media (max-width: 1099px) {
+  html[data-ui="ledger"] .hero-board {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+  html[data-ui="ledger"] .hero-arrow { transform: rotate(90deg); }
+  html[data-ui="ledger"] .hero-photo img { height: 170px; }
+}
+
+/* Ledger entrances: staggered fade-rise on scroll-reveal mounts ------------ */
+html[data-ui="ledger"] [data-reveal] {
+  animation: wb-fade-rise 0.5s var(--ease-out-expo, cubic-bezier(0.22, 1, 0.36, 1)) backwards;
+}
+html[data-ui="ledger"] .history-grid > [data-reveal]:nth-child(2) { animation-delay: 0.06s; }
+html[data-ui="ledger"] .history-grid > [data-reveal]:nth-child(3) { animation-delay: 0.12s; }
+html[data-ui="ledger"] .history-grid > [data-reveal]:nth-child(4) { animation-delay: 0.18s; }
+html[data-ui="ledger"] .history-grid > [data-reveal]:nth-child(5) { animation-delay: 0.24s; }
+html[data-ui="ledger"] .history-grid > [data-reveal]:nth-child(n+6) { animation-delay: 0.3s; }
+
+@keyframes wb-fade-rise {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Ledger hero signature loop: photo settles, card arrives, tag stamps ----- */
+html[data-ui="ledger"] .hero-listing-card {
+  animation: hero-card-loop 6s var(--ease-out-expo, cubic-bezier(0.22, 1, 0.36, 1)) infinite;
+  will-change: transform, opacity;
+}
+html[data-ui="ledger"] .hero-photo img {
+  animation: hero-photo-loop 6s ease-in-out infinite;
+}
+html[data-ui="ledger"] .hero-board .price-tag {
+  animation: hero-tag-loop 6s var(--ease-spring, cubic-bezier(0.3, 1.25, 0.4, 1)) infinite;
+}
+html[data-ui="ledger"] .hero-board .health-badge {
+  animation: hero-badge-loop 6s var(--ease-out-expo, cubic-bezier(0.22, 1, 0.36, 1)) infinite;
+}
+
+@keyframes hero-card-loop {
+  0%, 4% { opacity: 0.78; transform: translateY(4px); }
+  12%, 100% { opacity: 1; transform: none; }
+}
+@keyframes hero-photo-loop {
+  0%, 100% { transform: scale(1); }
+  6% { transform: scale(1.015); }
+  14% { transform: scale(1); }
+}
+@keyframes hero-tag-loop {
+  0%, 16% { opacity: 0.5; transform: rotate(-2deg) scale(1.1); }
+  22%, 100% { opacity: 1; transform: rotate(-2deg) scale(1); }
+}
+@keyframes hero-badge-loop {
+  0%, 22% { opacity: 0.55; transform: rotate(1.5deg) translateY(3px); }
+  28%, 100% { opacity: 1; transform: rotate(1.5deg) translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-ui="ledger"] .hero-listing-card,
+  html[data-ui="ledger"] .hero-photo img,
+  html[data-ui="ledger"] .hero-board .price-tag,
+  html[data-ui="ledger"] .hero-board .health-badge,
+  html[data-ui="ledger"] [data-reveal] {
+    animation: none !important;
+  }
+}

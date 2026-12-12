@@ -17,6 +17,7 @@ import { ListingResults } from "./components/ListingResults";
 import { Dashboard } from "./components/Dashboard";
 import { History } from "./components/History";
 import { Sidebar } from "./components/Sidebar";
+import Wordmark from "./components/Wordmark";
 import { ToastProvider } from "./components/Toast";
 import {
   BASE_URL,
@@ -207,6 +208,35 @@ function BackendPill({ online }: { online: boolean | null }) {
   );
 }
 
+/**
+ * Resolves once web fonts are ready and both logo images have loaded.
+ * Loading screens (splash, theme switch) wait for this before hiding so
+ * the wordmark never pops in unstyled. Cached: computed once per session.
+ */
+let assetsReadyPromise: Promise<void> | null = null;
+function whenAssetsReady(): Promise<void> {
+  if (assetsReadyPromise) return assetsReadyPromise;
+  assetsReadyPromise = (async () => {
+    try {
+      await document.fonts.ready;
+    } catch {
+      /* fonts API unavailable: proceed without it */
+    }
+    await Promise.all(
+      ["/pixlist-icon.svg", "/pixlist-icon-frost.svg"].map(
+        (src) =>
+          new Promise<void>((resolve) => {
+            const img = new Image();
+            img.onload = () => resolve();
+            img.onerror = () => resolve();
+            img.src = src;
+          }),
+      ),
+    );
+  })();
+  return assetsReadyPromise;
+}
+
 export default function App() {
   const [view, setView] = useState<AppView>("overview");
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -239,6 +269,8 @@ export default function App() {
   const uploadStartedAtRef = useRef<number | null>(null);
   const [detectedKey, setDetectedKey] = useState<string | null>(null);
   const [navFading, setNavFading] = useState(false);
+  const [routeAnim, setRouteAnim] = useState(false);
+  const routeTimerRefs = useRef<number[]>([]);
   const [detectedFields, setDetectedFields] = useState<string[]>([]);
   const [introPhase, setIntroPhase] = useState<"show" | "hide" | "gone">(
     "show",
@@ -284,6 +316,7 @@ export default function App() {
     leaving: boolean;
   } | null>(null);
   const themeLoaderTimers = useRef<number[]>([]);
+  const themeLoaderSeq = useRef(0);
 
   const handleSetUiVersion = useCallback((next: "frost" | "ledger") => {
     document.documentElement.dataset.ui = next;
@@ -300,17 +333,24 @@ export default function App() {
     themeLoaderTimers.current.forEach((timer) =>
       window.clearTimeout(timer),
     );
+    const seq = ++themeLoaderSeq.current;
     setThemeLoader({ target: next, leaving: false });
-    themeLoaderTimers.current = [
-      window.setTimeout(
-        () =>
-          setThemeLoader((previous) =>
-            previous ? { ...previous, leaving: true } : previous,
-          ),
-        reduced ? 220 : 600,
-      ),
-      window.setTimeout(() => setThemeLoader(null), reduced ? 450 : 850),
-    ];
+    void whenAssetsReady().then(() => {
+      if (seq !== themeLoaderSeq.current) return;
+      themeLoaderTimers.current = [
+        window.setTimeout(
+          () =>
+            setThemeLoader((previous) =>
+              previous ? { ...previous, leaving: true } : previous,
+            ),
+          reduced ? 220 : 600,
+        ),
+        window.setTimeout(
+          () => setThemeLoader(null),
+          reduced ? 450 : 850,
+        ),
+      ];
+    });
   }, []);
 
   // Theme-aware favicon: Frost tile vs Ledger tag.
@@ -528,16 +568,26 @@ export default function App() {
     const reduced = window.matchMedia(
       "(prefers-reduced-motion: reduce)",
     ).matches;
-    const hideTimer = window.setTimeout(
-      () => setIntroPhase("hide"),
-      reduced ? 50 : 600,
-    );
-    const goneTimer = window.setTimeout(
-      () => setIntroPhase("gone"),
-      reduced ? 120 : 900,
-    );
+    let cancelled = false;
+    let hideTimer = 0;
+    let goneTimer = 0;
+    const startedAt = performance.now();
+    void whenAssetsReady().then(() => {
+      if (cancelled) return;
+      const waited = performance.now() - startedAt;
+      const hideDelay = Math.max(0, (reduced ? 50 : 600) - waited);
+      hideTimer = window.setTimeout(
+        () => setIntroPhase("hide"),
+        hideDelay,
+      );
+      goneTimer = window.setTimeout(
+        () => setIntroPhase("gone"),
+        hideDelay + (reduced ? 70 : 300),
+      );
+    });
     if (reduced)
       return () => {
+        cancelled = true;
         window.clearTimeout(hideTimer);
         window.clearTimeout(goneTimer);
       };
@@ -551,6 +601,7 @@ export default function App() {
     };
     raf = requestAnimationFrame(loop);
     return () => {
+      cancelled = true;
       window.clearTimeout(hideTimer);
       window.clearTimeout(goneTimer);
       cancelAnimationFrame(raf);
@@ -786,12 +837,29 @@ export default function App() {
       setMobileOpen(false);
       if (next === view) return;
       beginNavFade();
-      setView(next);
-      if (lenisRef.current) {
-        lenisRef.current.scrollTo(0, { immediate: true });
-      } else {
-        window.scrollTo(0, 0);
+      const reduced = window.matchMedia(
+        "(prefers-reduced-motion: reduce)",
+      ).matches;
+      const swapView = () => {
+        setView(next);
+        if (lenisRef.current) {
+          lenisRef.current.scrollTo(0, { immediate: true });
+        } else {
+          window.scrollTo(0, 0);
+        }
+      };
+      if (reduced) {
+        swapView();
+        return;
       }
+      routeTimerRefs.current.forEach((timer) =>
+        window.clearTimeout(timer),
+      );
+      setRouteAnim(true);
+      routeTimerRefs.current = [
+        window.setTimeout(swapView, 190),
+        window.setTimeout(() => setRouteAnim(false), 520),
+      ];
     },
     [beginNavFade, view],
   );
@@ -865,18 +933,7 @@ export default function App() {
         >
           <div className="intro-inner">
             <div className="intro-brand">
-              <img
-                className="intro-icon"
-                src={
-                  uiVersion === "frost"
-                    ? "/pixlist-icon-frost.svg"
-                    : "/pixlist-icon.svg"
-                }
-                alt=""
-                width={72}
-                height={72}
-              />
-              <div className="intro-word">Pixlist</div>
+              <Wordmark uiVersion={uiVersion} size="lg" />
             </div>
             <div className="intro-bar">
               <span />
@@ -892,20 +949,16 @@ export default function App() {
           role="status"
           aria-label={`Switching to ${themeLoader.target === "frost" ? "Frost" : "Ledger"} theme`}
         >
-          <img
-            className="theme-loader-icon"
-            src={
-              themeLoader.target === "frost"
-                ? "/pixlist-icon-frost.svg"
-                : "/pixlist-icon.svg"
-            }
-            alt=""
-            width={64}
-            height={64}
-          />
-          <div className="theme-loader-word">Pixlist</div>
-          <div className="theme-loader-sub">Product studio</div>
+          <Wordmark uiVersion={themeLoader.target} size="lg" />
           <div className="theme-loader-bar" aria-hidden="true">
+            <span />
+          </div>
+        </div>
+      )}
+      {routeAnim && (
+        <div className="route-transition" aria-hidden="true">
+          <Wordmark uiVersion={uiVersion} />
+          <div className="route-transition-bar">
             <span />
           </div>
         </div>
