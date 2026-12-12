@@ -10,7 +10,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 os.environ["DEFAULT_CURRENCY"] = "INR"
 
-from gemini_client import _build_listing_prompt, _parse_listing_response
+from gemini_client import _build_listing_prompt, _parse_detection, _parse_listing_response
 
 failures = 0
 
@@ -59,8 +59,17 @@ check("prompt: forbids invented specs", "Never invent brand" in prompt)
 check("prompt: features must use photo traits", "At least half of the bullets must describe traits visible in the photo" in prompt)
 check("prompt: price note honesty rule", "PRICE_NOTE must state that this is an AI-generated estimate" in prompt)
 check("prompt: INR currency honoured", "CURRENCY: INR" in prompt)
+check("prompt: currency override USD", "CURRENCY: USD" in _build_listing_prompt(None, "USD"))
+check("prompt: invalid currency falls back to env", "CURRENCY: INR" in _build_listing_prompt(None, "XX"))
+check("prompt: FMCG MRP/expiry grounding rule", "Never invent an MRP, expiry date, or quantity" in prompt)
 check("prompt: seller details authoritative", "SELLER-PROVIDED DETAILS (authoritative):" in prompt and "Condition: Fair" in prompt)
 check("prompt: no-details fallback grounds the model", "Do not guess condition" in _build_listing_prompt(None))
+check("detect parse: exact word", _parse_detection("laptop") == "laptop")
+check("detect parse: sentence with synonym", _parse_detection("The product is a smartphone.") == "phone")
+check("detect parse: notebook synonym", _parse_detection("notebook") == "laptop")
+check("detect parse: noisy casing/punct", _parse_detection("  TABLET!! ") == "tablet")
+check("detect parse: unknown falls back to other", _parse_detection("a mysterious object") == "other")
+check("detect parse: empty falls back to other", _parse_detection("") == "other")
 
 print("ALL PASS" if failures == 0 else f"{failures} FAILURE(S)")
 sys.exit(0 if failures == 0 else 1)

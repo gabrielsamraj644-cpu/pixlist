@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      body { font-family: "Segoe UI", system-ui, sans-serif; width: 300px; margin: 0; padding: 12px; color: #14161f; }
+      h1 { font-size: 14px; margin: 0 0 8px; }
+      .draft { background: #eef2ff; border: 1px solid #ccd9ff; border-radius: 8px; padding: 8px 10px; font-size: 12px; margin-bottom: 10px; }
+      .draft strong { display: block; font-size: 13px; margin-bottom: 2px; }
+      button { width: 100%; padding: 9px 10px; border: 0; border-radius: 8px; background: #2f6bff; color: #fff; font-weight: 700; font-size: 13px; cursor: pointer; }
+      button:hover { background: #1f56e8; }
+      .status { font-size: 12px; line-height: 1.45; margin-top: 10px; white-space: pre-wrap; }
+      .note { font-size: 11px; color: #6a6f78; margin-top: 10px; line-height: 1.45; }
+    </style>
+  </head>
+  <body>
+    <h1>Pixlist Autofill</h1>
+    <div class="draft" id="draftInfo">No draft captured yet.</div>
+    <button id="fillBtn" type="button">Fill OLX / Facebook tab</button>
+    <div class="status" id="status"></div>
+    <p class="note">
+      Use on the OLX posting form or Facebook "Create new listing" form only.
+      Always review every field yourself, then submit on the platform.
+      Pixlist never logs in for you and never posts by itself.
+    </p>
+    <script src="popup.js"></script>
+  </body>
+</html>

@@ -23,7 +23,7 @@ export interface HealthCheckItem {
 }
 
 export interface HealthReport {
-  /** 0-100. Starts at 100; each fail costs 12 points, each warn costs 5. */
+  /** 0-100. Starts at 100; each fail costs 10 points, each warn costs 6. */
   score: number;
   grade: "Excellent" | "Good" | "Fair" | "Needs work";
   checks: HealthCheckItem[];
@@ -58,8 +58,8 @@ const CONDITION_PHRASES = [
   "pristine condition",
 ] as const;
 
-const FAIL_COST = 12;
-const WARN_COST = 5;
+const FAIL_COST = 10;
+const WARN_COST = 6;
 
 function clean(value: string): string {
   return value.trim();
@@ -139,6 +139,48 @@ export function evaluateListingHealth(
       label: "Title",
       status: "pass",
       detail: `${title.length} characters.`,
+    });
+  }
+
+  // --- Title specificity -----------------------------------------------------
+  // A searchable title names the thing: enough descriptive words, and when the
+  // seller provided brand/model, the title should actually contain them.
+  const titleWords = title.toLowerCase().match(/[a-z0-9]+/g) ?? [];
+  const detailBrand = clean(details?.brand ?? "");
+  const detailModel = clean(details?.model ?? "");
+  const missingSpecifics: string[] = [];
+  if (detailBrand && !title.toLowerCase().includes(detailBrand.toLowerCase())) {
+    missingSpecifics.push(`brand "${detailBrand}"`);
+  }
+  if (detailModel && !title.toLowerCase().includes(detailModel.toLowerCase())) {
+    missingSpecifics.push(`model "${detailModel}"`);
+  }
+  if (titleWords.length < 4) {
+    add({
+      id: "title-specificity",
+      label: "Title specificity",
+      status: "warn",
+      detail:
+        titleWords.length === 0
+          ? "No title words to assess."
+          : `Only ${titleWords.length} descriptive word${titleWords.length === 1 ? "" : "s"} in the title.`,
+      suggestion:
+        "Name the item specifically: brand, model, colour, size or one key trait — only facts you know.",
+    });
+  } else if (missingSpecifics.length > 0) {
+    add({
+      id: "title-specificity",
+      label: "Title specificity",
+      status: "warn",
+      detail: `Title is missing ${missingSpecifics.join(" and ")} that you provided.`,
+      suggestion: "Add the provided brand/model to the title so buyers searching for them find it.",
+    });
+  } else {
+    add({
+      id: "title-specificity",
+      label: "Title specificity",
+      status: "pass",
+      detail: `${titleWords.length} descriptive words, including provided brand/model where given.`,
     });
   }
 
@@ -308,6 +350,45 @@ export function evaluateListingHealth(
       : {}),
   });
 
+  // --- Keyword relevance -----------------------------------------------------
+  // Keywords earn their place by matching words buyers see in the title,
+  // category, or features. (Count/duplicates are checked above.)
+  const sourceTokens = new Set(
+    [title, category, ...features]
+      .join(" ")
+      .toLowerCase()
+      .match(/[a-z0-9]+/g)?.filter((word) => word.length >= 3) ?? [],
+  );
+  const relevantKeywords = keywords.filter((keyword) =>
+    (keyword.toLowerCase().match(/[a-z0-9]+/g) ?? []).some((token) =>
+      sourceTokens.has(token),
+    ),
+  );
+  if (keywords.length === 0) {
+    add({
+      id: "keywords-relevance",
+      label: "Keyword relevance",
+      status: "warn",
+      detail: "No keywords to assess for relevance.",
+      suggestion: "Add title/category words buyers would search for.",
+    });
+  } else if (relevantKeywords.length / keywords.length < 0.6) {
+    add({
+      id: "keywords-relevance",
+      label: "Keyword relevance",
+      status: "warn",
+      detail: `Only ${relevantKeywords.length} of ${keywords.length} keywords match your title, category, or features.`,
+      suggestion: "Swap unrelated terms for words from your title and features.",
+    });
+  } else {
+    add({
+      id: "keywords-relevance",
+      label: "Keyword relevance",
+      status: "pass",
+      detail: `${relevantKeywords.length} of ${keywords.length} keywords match the listing content.`,
+    });
+  }
+
   // --- Pricing ----------------------------------------------------------------
   add({
     id: "price-present",
@@ -317,6 +398,23 @@ export function evaluateListingHealth(
     ...(!price
       ? { suggestion: "Regenerate, or enter your own price — the note explains it is an estimate." }
       : {}),
+  });
+
+  const isPriceRange = /\d\s*(?:-|–|—|\bto\b)\s*\d/i.test(
+    price.replace(/[$₹€£]/g, ""),
+  );
+  add({
+    id: "price-range",
+    label: "Price range",
+    status: price && isPriceRange ? "pass" : "warn",
+    detail: !price
+      ? "No price to present as a range."
+      : isPriceRange
+        ? "Range estimate."
+        : "Single-point price — a range is more honest for an estimate.",
+    suggestion: price
+      ? "Give a low–high range instead of one exact figure."
+      : "Add a price range estimate (low–high), not a single exact figure.",
   });
 
   add({
@@ -367,6 +465,41 @@ export function evaluateListingHealth(
             "Only state condition you know. Add it under product details, or remove the claim.",
         }
       : {}),
+  });
+
+  // --- Condition stated --------------------------------------------------------
+  // Buyers always ask "what condition?" — the listing should say, but only
+  // with a condition the seller actually provided (see condition-claims).
+  const CONDITION_WORDS = [
+    "brand new",
+    "like new",
+    "new",
+    "used",
+    "fair",
+    "good",
+    "poor",
+    "refurbished",
+    "mint",
+    "excellent",
+    "working",
+    "non-working",
+    "for parts",
+  ] as const;
+  const conditionWord = CONDITION_WORDS.find((word) => copy.includes(word));
+  add({
+    id: "condition-stated",
+    label: "Condition",
+    status: conditionWord ? "pass" : "warn",
+    detail: conditionWord
+      ? `Condition stated ("${conditionWord}").`
+      : "No condition stated anywhere in the listing.",
+    ...(conditionWord
+      ? {}
+      : {
+          suggestion: conditionProvided
+            ? `Mention the condition you provided ("${details?.condition}") in the description.`
+            : "If you know the condition, add it in Product details (step 2) — never guess it.",
+        }),
   });
 
   // --- Score --------------------------------------------------------------------

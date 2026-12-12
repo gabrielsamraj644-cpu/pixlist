@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import io
 import os
+import re
 from typing import Optional
 
 from dotenv import load_dotenv
@@ -56,6 +57,7 @@ def generate_product_listing(
     image: Image.Image | list[Image.Image],
     prompt: Optional[str] = None,
     details: Optional[str] = None,
+    currency: Optional[str] = None,
 ) -> dict:
     """Analyze a product image and generate a complete product listing.
 
@@ -84,7 +86,7 @@ def generate_product_listing(
         RuntimeError: If the Gemini API call fails.
     """
     client = _get_client()
-    final_prompt = prompt if prompt else _build_listing_prompt(details)
+    final_prompt = prompt if prompt else _build_listing_prompt(details, currency)
 
     # Accept a single image or several photos of the same item. The first
     # photo is the main view; extra photos show other angles or details.
@@ -147,7 +149,7 @@ _CURRENCY_EXAMPLES = {
 }
 
 
-def _build_listing_prompt(details: Optional[str] = None) -> str:
+def _build_listing_prompt(details: Optional[str] = None, currency: Optional[str] = None) -> str:
     """Build the default prompt for product listing generation.
 
     The prompt is deliberately strict about product focus and uncertainty:
@@ -166,9 +168,15 @@ def _build_listing_prompt(details: Optional[str] = None) -> str:
     )
 
     # Respect the seller's configured currency instead of guessing one.
-    currency = os.getenv("DEFAULT_CURRENCY", "USD").strip().upper()
-    if not currency.isalpha() or len(currency) > 8:
-        currency = "USD"
+    # An explicit per-request currency (UI switch) wins when it is a valid
+    # three-letter code; anything else falls back to the configured default.
+    requested = (currency or "").strip().upper()
+    if len(requested) == 3 and requested.isalpha():
+        currency = requested
+    else:
+        currency = os.getenv("DEFAULT_CURRENCY", "USD").strip().upper()
+        if not currency.isalpha() or len(currency) > 8:
+            currency = "USD"
 
     # Give the model a single, currency-correct example so it never copies a
     # different currency from the prompt into the estimate.
@@ -209,6 +217,11 @@ PRICING RULES:
 - Do not invent comparable listings, sold prices, market research, or "current market value".
 - Do not use false precision. Round to sensible amounts.
 - PRICE_NOTE must state that this is an AI-generated estimate, not verified market value, and that the seller should adjust it for their market, costs, condition, and platform fees. Name the most important unknown facts, or say the estimate is based on the details provided.
+
+RETAIL / FMCG RULES (when the product is a packaged retail or FMCG item):
+- Use only MRP, expiry/best-before, quantity/weight/volume, flavour or variant details that are clearly printed/visible or seller-provided. Never invent an MRP, expiry date, or quantity.
+- If an MRP is provided, the price estimate should normally sit below it for an opened or used unit, without claiming any actual selling price or discount percentage as fact.
+- Do not state health, nutrition, or benefit claims unless they are printed on the pack or provided by the seller.
 
 OUTPUT FORMAT (exactly these fields, no extra commentary):
 
@@ -393,6 +406,111 @@ def _parse_listing_response(raw_text: str) -> dict:
         ]
 
     return result
+
+
+def _parse_detection(raw_text: str) -> str:
+    """Map free model output to one detection key (first known token wins)."""
+    tokens = re.findall(r"[a-z]+", (raw_text or "").lower())
+    for token in tokens:
+        if token in _DETECTION_SYNONYMS:
+            return _DETECTION_SYNONYMS[token]
+    return "other"
+
+
+def detect_product_type(image) -> str:
+    """First pass: classify the main product in the photo(s) with one word.
+
+    Assistive only — the frontend uses the result to pick sensible detail
+    fields before generation. Accepts one Pillow Image or a list (same item).
+    Returns one of: laptop, phone, tablet, computer, electronics, clothing,
+    furniture, home, retail, other.
+    """
+    client = _get_client()
+    images = image if isinstance(image, list) else [image]
+    prompt = (
+        "Identify the main product shown in the photo(s). Reply with exactly "
+        "one lowercase word from this list: laptop, phone, tablet, computer, "
+        "electronics, clothing, furniture, home, retail, other. Reply with "
+        "only that one word — no punctuation, no explanation."
+    )
+    parts = [
+        types.Part.from_bytes(data=_image_to_bytes(img), mime_type="image/jpeg")
+        for img in images
+    ]
+    parts.append(types.Part.from_text(text=prompt))
+    try:
+        response = client.models.generate_content(
+            model=_MODEL_NAME,
+            contents=[types.Content(parts=parts)],
+            config=types.GenerateContentConfig(temperature=0.1, top_p=0.9),
+        )
+    except Exception as exc:
+        raise RuntimeError(f"Failed to detect product type from Gemini: {exc}") from exc
+    if not response.text:
+        return "other"
+    return _parse_detection(response.text)
+
+
+_DETECTION_SYNONYMS = {
+    "laptop": "laptop",
+    "notebook": "laptop",
+    "macbook": "laptop",
+    "chromebook": "laptop",
+    "phone": "phone",
+    "smartphone": "phone",
+    "mobile": "phone",
+    "iphone": "phone",
+    "tablet": "tablet",
+    "ipad": "tablet",
+    "computer": "computer",
+    "desktop": "computer",
+    "pc": "computer",
+    "imac": "computer",
+    "electronics": "electronics",
+    "tv": "electronics",
+    "television": "electronics",
+    "camera": "electronics",
+    "headphones": "electronics",
+    "headphone": "electronics",
+    "console": "electronics",
+    "gadget": "electronics",
+    "monitor": "electronics",
+    "clothing": "clothing",
+    "apparel": "clothing",
+    "shoe": "clothing",
+    "shoes": "clothing",
+    "sneaker": "clothing",
+    "sneakers": "clothing",
+    "jacket": "clothing",
+    "dress": "clothing",
+    "shirt": "clothing",
+    "furniture": "furniture",
+    "chair": "furniture",
+    "table": "furniture",
+    "sofa": "furniture",
+    "desk": "furniture",
+    "shelf": "furniture",
+    "cabinet": "furniture",
+    "bed": "furniture",
+    "home": "home",
+    "kitchen": "home",
+    "cookware": "home",
+    "decor": "home",
+    "garden": "home",
+    "retail": "retail",
+    "grocery": "retail",
+    "groceries": "retail",
+    "food": "retail",
+    "beverage": "retail",
+    "cosmetic": "retail",
+    "cosmetics": "retail",
+    "beauty": "retail",
+    "snack": "retail",
+    "snacks": "retail",
+    "detergent": "retail",
+    "fmcg": "retail",
+    "other": "other",
+}
 
 
 def check_configuration() -> tuple[bool, str]:

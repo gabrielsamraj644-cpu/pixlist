@@ -17,7 +17,7 @@ const good = {
   detailedDescription:
     "A relaxed-fit field jacket in olive cotton canvas with a button front and pointed collar. " +
     "Two chest pockets with flaps and two lower welt pockets give four storage spots without bulk. " +
-    "Ribbed cuffs keep the sleeves in place. Shell is 100% cotton; lining is unbranded.",
+    "Ribbed cuffs keep the sleeves in place. Shell is 100% cotton; lining is unbranded. Listed in like new condition.",
   category: "Clothing",
   keyFeatures: [
     "100% cotton shell",
@@ -26,11 +26,11 @@ const good = {
     "Ribbed cuffs",
   ],
   keywords: "mens jacket, olive jacket, cotton jacket, field jacket, casual jacket, size large",
-  suggestedPrice: "$28 USD",
+  suggestedPrice: "$25 - $35 USD",
   suggestedPriceNote: "AI estimate based on category and visible material; adjust for your market.",
 };
 
-const rGood = evaluateListingHealth(good);
+const rGood = evaluateListingHealth(good, { condition: "Like new" });
 check("good listing scores >=90", rGood.score >= 90, `score=${rGood.score} grade=${rGood.grade}`);
 check("good listing has no issues", rGood.issues.length === 0, JSON.stringify(rGood.issues.map((i) => i.id)));
 
@@ -52,6 +52,28 @@ check("weak: hype flagged", rWeak.issues.some((i) => i.id === "hype-phrases"));
 check("weak: ungrounded condition flagged", rWeak.issues.some((i) => i.id === "condition-claims" && i.status === "warn"));
 check("weak: duplicate keywords flagged", rWeak.issues.some((i) => i.id === "keywords-duplicate"));
 check("weak: duplicate features flagged", rWeak.issues.some((i) => i.id === "features-duplicate"));
+
+const sampleWeak = {
+  productName: "Nice jacket",
+  shortDescription: "A nice jacket for sale.",
+  detailedDescription: "It is a jacket that you can wear.",
+  category: "Clothing",
+  keyFeatures: ["Nice jacket", "Looks great"],
+  keywords: "",
+  suggestedPrice: "$50 USD",
+  suggestedPriceNote: "",
+};
+const rSample = evaluateListingHealth(sampleWeak, {
+  condition: "",
+  brand: "",
+  model: "",
+  size: "M",
+  colour: "Black",
+});
+check("sample weak listing scores 35-60", rSample.score >= 35 && rSample.score <= 60, `score=${rSample.score} grade=${rSample.grade}`);
+check("sample weak: keywords fail flagged", rSample.issues.some((i) => i.id === "keywords-count" && i.status === "fail"));
+check("sample weak: condition-stated warn flagged", rSample.issues.some((i) => i.id === "condition-stated" && i.status === "warn"));
+check("sample weak: title specificity warn flagged", rSample.issues.some((i) => i.id === "title-specificity"));
 
 const grounded = evaluateListingHealth(
   { ...good, detailedDescription: good.detailedDescription + " Listed in like new condition." },

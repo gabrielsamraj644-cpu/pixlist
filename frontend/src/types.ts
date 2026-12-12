@@ -26,6 +26,7 @@ export type ProductType =
   | "clothing"
   | "furniture"
   | "home"
+  | "retail"
   | "other";
 
 /**
@@ -49,6 +50,9 @@ export interface ProductDetails {
   material: string;
   colour: string;
   dimensions: string;
+  mrp: string;
+  expiry: string;
+  quantity: string;
   specs: string;
 }
 
@@ -93,6 +97,10 @@ export type GenerationStatus =
       listing: ProductListing;
       exportText: string;
       generatedAt: number;
+      /** Loaded via "Load sample weak listing" (demo data, not AI output). */
+      sample?: boolean;
+      /** Loaded via demo fallback after an API failure (saved example). */
+      demo?: boolean;
     }
   | {
       state: "error";

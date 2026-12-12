@@ -21,12 +21,18 @@ from typing import Any
 
 from dotenv import load_dotenv
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from functools import partial
+
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 from google import genai
 from PIL import Image
 
-from gemini_client import check_configuration, generate_product_listing
+from gemini_client import (
+    check_configuration,
+    detect_product_type,
+    generate_product_listing,
+)
 from utils import (
     MAX_FILE_SIZE_MB,
     ALLOWED_EXTENSIONS,
@@ -121,36 +127,8 @@ async def config() -> dict[str, Any]:
     }
 
 
-@app.post("/generate")
-async def generate(
-    file: UploadFile | None = File(None),
-    files: list[UploadFile] | None = File(None),
-    details: str | None = Form(None),
-) -> JSONResponse:
-    """Accept one or more product photos and generate a product listing.
-
-    Photos arrive as repeated `files` form fields (up to MAX_IMAGES); the
-    legacy single `file` field still works and is treated as the main photo.
-    Each image is validated (extension, size, PIL verify) and then sent to
-    Gemini via the existing gemini_client. The response is returned as JSON.
-
-    An optional `details` form field carries seller-provided specifications
-    (condition, model, RAM/storage, age, etc.) that a photo cannot show. When
-    present they are included in the prompt so the copy and price estimate are
-    grounded in what the seller actually knows. Calls without `details` keep
-    working exactly as before.
-
-    Raises HTTP 400 for invalid uploads and HTTP 502/500 for Gemini failures.
-    """
-    # --- Validation ---
-    # Merge the legacy single `file` field with the multi-photo `files` list.
-    uploads: list[UploadFile] = []
-    if file is not None and (getattr(file, "filename", "") or ""):
-        uploads.append(file)
-    uploads.extend(files or [])
-
-    if not uploads:
-        raise HTTPException(status_code=400, detail="No file uploaded.")
+async def _validated_images(uploads: list[UploadFile]) -> list[Image.Image]:
+    """Validate uploaded photos (count, type, size, decodability) -> PIL images."""
     if len(uploads) > MAX_IMAGES:
         raise HTTPException(
             status_code=400,
@@ -194,6 +172,71 @@ async def generate(
                 detail=f"Could not decode '{filename}'. Please upload a valid JPG or PNG image.",
             )
         images.append(decoded)
+    return images
+
+
+@app.post("/detect")
+async def detect(
+    file: UploadFile | None = File(None),
+    files: list[UploadFile] | None = File(None),
+) -> JSONResponse:
+    """First pass: classify the main product in the photo(s).
+
+    Assistive only — the frontend uses the result to pick sensible detail
+    fields (e.g. computing specs for a laptop). Returns {"detected": "<key>"}.
+    """
+    uploads: list[UploadFile] = []
+    if file is not None and (getattr(file, "filename", "") or ""):
+        uploads.append(file)
+    uploads.extend(files or [])
+    if not uploads:
+        raise HTTPException(status_code=400, detail="No file uploaded.")
+
+    images = await _validated_images(uploads)
+    try:
+        detected = await run_in_threadpool(detect_product_type, images)
+    except ValueError as exc:
+        raise HTTPException(status_code=502, detail=f"Configuration error: {exc}") from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=f"AI detection failed: {exc}") from exc
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"An unexpected error occurred: {exc}") from exc
+
+    return JSONResponse(content={"detected": detected})
+
+
+@app.post("/generate")
+async def generate(
+    file: UploadFile | None = File(None),
+    files: list[UploadFile] | None = File(None),
+    details: str | None = Form(None),
+    currency: str | None = Form(None),
+) -> JSONResponse:
+    """Accept one or more product photos and generate a product listing.
+
+    Photos arrive as repeated `files` form fields (up to MAX_IMAGES); the
+    legacy single `file` field still works and is treated as the main photo.
+    Each image is validated (extension, size, PIL verify) and then sent to
+    Gemini via the existing gemini_client. The response is returned as JSON.
+
+    An optional `details` form field carries seller-provided specifications
+    (condition, model, RAM/storage, age, etc.) that a photo cannot show. When
+    present they are included in the prompt so the copy and price estimate are
+    grounded in what the seller actually knows. Calls without `details` keep
+    working exactly as before.
+
+    Raises HTTP 400 for invalid uploads and HTTP 502/500 for Gemini failures.
+    """
+    # --- Validation ---
+    # Merge the legacy single `file` field with the multi-photo `files` list.
+    uploads: list[UploadFile] = []
+    if file is not None and (getattr(file, "filename", "") or ""):
+        uploads.append(file)
+    uploads.extend(files or [])
+
+    if not uploads:
+        raise HTTPException(status_code=400, detail="No file uploaded.")
+    images = await _validated_images(uploads)
 
     # Seller-provided details are optional. Cap the length so a very long
     # paste cannot dominate the prompt.
@@ -205,7 +248,13 @@ async def generate(
         # The Gemini SDK call is blocking. Run it in a threadpool so /health and
         # /config stay responsive while a generation is in flight.
         listing = await run_in_threadpool(
-            generate_product_listing, images, None, details_text
+            partial(
+                generate_product_listing,
+                images,
+                None,
+                details_text,
+                currency=currency,
+            )
         )
     except ValueError as exc:
         # Configuration / API key issue

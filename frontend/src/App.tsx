@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
+import Lenis from "lenis";
 import {
   Check,
   Loader2,
@@ -14,8 +15,27 @@ import { Dashboard } from "./components/Dashboard";
 import { History } from "./components/History";
 import { Sidebar } from "./components/Sidebar";
 import { ToastProvider } from "./components/Toast";
-import { BASE_URL, checkHealth, fetchConfig, generateListing } from "./api";
-import { EMPTY_DETAILS, normaliseDetails } from "./details";
+import {
+  BASE_URL,
+  checkHealth,
+  detectProductType,
+  fetchConfig,
+  generateListing,
+} from "./api";
+import {
+  EMPTY_DETAILS,
+  extractDetectedDetails,
+  normaliseDetails,
+  productTypeForDetection,
+} from "./details";
+import {
+  entryToStored,
+  parseStoredHistory,
+  serializeHistory,
+  STORAGE_KEY,
+  storedToEntry,
+} from "./persistence";
+import type { ProductListing } from "./types";
 import type {
   AppView,
   ConfigResponse,
@@ -29,6 +49,48 @@ const EMPTY_UPLOAD: UploadState = {
   previews: [],
   error: null,
   ready: false,
+};
+
+/** Deliberately poor sample listing for the Health Check demo (labelled). */
+const SAMPLE_WEAK_LISTING: ProductListing = {
+  productName: "Nice jacket",
+  shortDescription: "A nice jacket for sale.",
+  detailedDescription: "It is a jacket that you can wear.",
+  category: "Clothing",
+  keyFeatures: ["Nice jacket", "Looks great"],
+  keywords: "",
+  suggestedPrice: "$50 USD",
+  suggestedPriceNote: "",
+};
+
+const SAMPLE_WEAK_DETAILS: ProductDetails = {
+  ...EMPTY_DETAILS,
+  productType: "clothing",
+  size: "M",
+  colour: "Black",
+};
+
+/** Saved example result (captured from a real Dell G7 generation, 12 Dec 2026)
+ *  used only by the demo fallback when the API is unreachable. Clearly
+ *  labelled in the UI; never presented as a fresh AI result. */
+const DEMO_FALLBACK_LISTING: ProductListing = {
+  productName: "Dell G7 7500 Gaming Laptop",
+  shortDescription:
+    "Dell G7 7500 laptop with backlit keyboard, offered in fair condition after 4 years of use.",
+  detailedDescription:
+    "This Dell G7 7500 laptop is a used device with a 4-year usage history, listed in fair condition. It features a built-in keyboard with red backlighting, an integrated touchpad, and a display screen bearing the Dell logo on the lower bezel.",
+  category: "Electronics",
+  keyFeatures: [
+    "Clamshell laptop design with integrated keyboard and trackpad",
+    "Red backlit keyboard layout with visible character markings",
+    "Dell brand logo positioned on the lower screen bezel",
+    "NVIDIA GeForce sticker placed on the lower right palm rest",
+    "Dell G7 series identification label on the lower left palm rest",
+  ],
+  keywords: "Dell, laptop, gaming laptop, G7, G7 7500, used laptop, Dell computer",
+  suggestedPrice: "₹25,000 - ₹35,000 INR",
+  suggestedPriceNote:
+    "This is an AI-generated estimate and not a verified market value; sellers should adjust based on their market, platform fees, and exact specifications such as processor, RAM, and storage capacity which are currently unknown.",
 };
 
 const WORKFLOW_STEPS = ["Upload", "Generate", "Refine", "Export"];
@@ -155,7 +217,39 @@ export default function App() {
   });
   const [backendOnline, setBackendOnline] = useState<boolean | null>(null);
   const [history, setHistory] = useState<SessionListing[]>([]);
+  const [exportTimings, setExportTimings] = useState<number[]>(() => {
+    try {
+      const raw = window.localStorage.getItem("pixlist-export-timings-v1");
+      const parsed: unknown = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed)
+        ? parsed
+            .filter(
+              (n): n is number =>
+                typeof n === "number" && Number.isFinite(n) && n >= 0,
+            )
+            .slice(-20)
+        : [];
+    } catch {
+      return [];
+    }
+  });
+  const uploadStartedAtRef = useRef<number | null>(null);
+  const [detectedKey, setDetectedKey] = useState<string | null>(null);
+  const [detectedFields, setDetectedFields] = useState<string[]>([]);
+  const [introPhase, setIntroPhase] = useState<"show" | "hide" | "gone">(
+    "show",
+  );
+  const [currencyPref, setCurrencyPref] = useState<string | null>(() => {
+    try {
+      return window.localStorage.getItem("pixlist-currency");
+    } catch {
+      return null;
+    }
+  });
+  const detectSignatureRef = useRef<string>("");
+  const lenisRef = useRef<Lenis | null>(null);
   const scrollTimer = useRef<number | null>(null);
+  const transitionTimer = useRef<number | null>(null);
 
   /* -------------------------------------------------------------------------
    * Backend status and configuration
@@ -207,6 +301,8 @@ export default function App() {
   useEffect(
     () => () => {
       if (scrollTimer.current) window.clearTimeout(scrollTimer.current);
+      if (transitionTimer.current)
+        window.clearTimeout(transitionTimer.current);
     },
     [],
   );
@@ -242,24 +338,215 @@ export default function App() {
    * Studio actions
    * ----------------------------------------------------------------------- */
 
+  /* Persistent history: revive drafts once on mount, then save on change.
+   * Guarded by historyLoadedRef so the initial empty state can never
+   * overwrite stored drafts before loading finishes; storage failures
+   * (quota/privacy mode) degrade to session-only behaviour. */
+  const historyLoadedRef = useRef(false);
+
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        const stored = parseStoredHistory(
+          window.localStorage.getItem(STORAGE_KEY),
+        );
+        const revived = (
+          await Promise.all(stored.map(storedToEntry))
+        ).filter((entry): entry is SessionListing => Boolean(entry));
+        if (alive && revived.length > 0) setHistory(revived);
+      } catch {
+        /* session-only fallback */
+      } finally {
+        if (alive) historyLoadedRef.current = true;
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!historyLoadedRef.current) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const stored = await Promise.all(history.map(entryToStored));
+        if (!cancelled) {
+          window.localStorage.setItem(STORAGE_KEY, serializeHistory(stored));
+        }
+      } catch (error) {
+        console.warn("Pixlist: could not persist history", error);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [history]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        "pixlist-export-timings-v1",
+        JSON.stringify(exportTimings),
+      );
+    } catch {
+      /* session-only fallback */
+    }
+  }, [exportTimings]);
+
+  /* Two-pass detection: when photos are added while the type is Auto-detect,
+   * classify the product first so the right detail fields open (e.g.
+   * computing specs for a laptop). Assistive only — failures silently leave
+   * Auto untouched, and a manual type choice is never overridden. */
+  useEffect(() => {
+    if (!upload.files.length) {
+      detectSignatureRef.current = "";
+      setDetectedKey(null);
+      return;
+    }
+    if (!config?.geminiConfigured || details.productType !== "auto") return;
+
+    const signature = upload.files
+      .map((file) => `${file.name}:${file.size}:${file.lastModified}`)
+      .join("|");
+    if (detectSignatureRef.current === signature) return;
+    detectSignatureRef.current = signature;
+
+    let alive = true;
+    detectProductType(upload.files)
+      .then((detected) => {
+        if (!alive) return;
+        setDetectedKey(detected);
+        const mapped = productTypeForDetection(detected);
+        if (mapped !== "other") {
+          setDetails((previous) =>
+            previous.productType === "auto"
+              ? { ...previous, productType: mapped }
+              : previous,
+          );
+        }
+      })
+      .catch(() => {
+        /* Assistive only: stay on Auto-detect. */
+      });
+    return () => {
+      alive = false;
+    };
+  }, [upload.files, details.productType, config?.geminiConfigured]);
+
+  /* Igloo-style motion: Lenis smooth scroll + brief intro overlay +
+   * scroll-triggered reveals for [data-reveal] elements. All skipped or
+   * neutralised under prefers-reduced-motion. */
+  useEffect(() => {
+    const reduced = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+    const hideTimer = window.setTimeout(
+      () => setIntroPhase("hide"),
+      reduced ? 50 : 950,
+    );
+    const goneTimer = window.setTimeout(
+      () => setIntroPhase("gone"),
+      reduced ? 120 : 1500,
+    );
+    if (reduced)
+      return () => {
+        window.clearTimeout(hideTimer);
+        window.clearTimeout(goneTimer);
+      };
+
+    const lenis = new Lenis({ duration: 1.15, smoothWheel: true });
+    lenisRef.current = lenis;
+    let raf = 0;
+    const loop = (time: number) => {
+      lenis.raf(time);
+      raf = requestAnimationFrame(loop);
+    };
+    raf = requestAnimationFrame(loop);
+    return () => {
+      window.clearTimeout(hideTimer);
+      window.clearTimeout(goneTimer);
+      cancelAnimationFrame(raf);
+      lenis.destroy();
+      lenisRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    const io = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add("is-inview");
+            io.unobserve(entry.target);
+          }
+        });
+      },
+      { threshold: 0.12 },
+    );
+    const scan = () => {
+      document
+        .querySelectorAll("[data-reveal]:not(.is-inview)")
+        .forEach((el) => io.observe(el));
+    };
+    scan();
+    const mo = new MutationObserver(scan);
+    mo.observe(document.body, { childList: true, subtree: true });
+    // Failsafe: never leave content invisible if the observer misses.
+    const failsafe = window.setTimeout(() => {
+      document
+        .querySelectorAll("[data-reveal]:not(.is-inview)")
+        .forEach((el) => el.classList.add("is-inview"));
+    }, 3000);
+    return () => {
+      io.disconnect();
+      mo.disconnect();
+      window.clearTimeout(failsafe);
+    };
+  }, []);
+
   const scrollToEditor = useCallback(() => {
     if (scrollTimer.current) window.clearTimeout(scrollTimer.current);
     scrollTimer.current = window.setTimeout(() => {
-      document
-        .getElementById("listing-editor")
-        ?.scrollIntoView({ behavior: "smooth", block: "start" });
+      const target = document.getElementById("listing-editor");
+      if (!target) return;
+      if (lenisRef.current) {
+        lenisRef.current.scrollTo(target, { offset: -80, duration: 1.1 });
+      } else {
+        target.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
     }, 160);
   }, []);
 
-  const handleUploadChange = useCallback((next: UploadState) => {
-    setUpload(next);
-    setGeneration((previous) => {
-      if (previous.state === "generating") return previous;
-      if (previous.state === "done" || previous.state === "error") {
-        return { state: "idle" };
+  const handleUploadChange = useCallback(
+    (next: UploadState) => {
+      if (next.files.length > 0 && upload.files.length === 0) {
+        uploadStartedAtRef.current = Date.now();
+      } else if (next.files.length === 0) {
+        uploadStartedAtRef.current = null;
       }
-      return previous;
-    });
+      setUpload(next);
+      setGeneration((previous) => {
+        if (previous.state === "generating") return previous;
+        if (previous.state === "done" || previous.state === "error") {
+          return { state: "idle" };
+        }
+        return previous;
+      });
+    },
+    [upload.files.length],
+  );
+
+  const effectiveCurrency = currencyPref ?? config?.currency ?? "INR";
+
+  const handleCurrencyChange = useCallback((next: string) => {
+    setCurrencyPref(next);
+    try {
+      window.localStorage.setItem("pixlist-currency", next);
+    } catch {
+      /* session-only fallback */
+    }
   }, []);
 
   const handleGenerate = useCallback(async () => {
@@ -283,13 +570,21 @@ export default function App() {
     setGeneration({ state: "generating" });
 
     try {
-      const result = await generateListing(files, details);
+      const result = await generateListing(files, details, effectiveCurrency);
       setGeneration({
         state: "done",
         listing: result.listing,
         exportText: result.exportText,
         generatedAt: result.generatedAt,
       });
+
+      // Photo-only pre-fill: adopt what the AI reported seeing (type/brand/
+      // colour/model) into the optional fields, flagged for user confirmation.
+      const detected = extractDetectedDetails(result.listing, details);
+      if (Object.keys(detected).length > 0) {
+        setDetectedFields(Object.keys(detected));
+        setDetails((previous) => ({ ...previous, ...detected }));
+      }
 
       const entry: SessionListing = {
         id: `${result.generatedAt}-${Math.random().toString(36).slice(2, 7)}`,
@@ -312,20 +607,141 @@ export default function App() {
         previous,
       });
     }
-  }, [generation, scrollToEditor, upload.files, upload.previews, details]);
+  }, [
+    generation,
+    scrollToEditor,
+    upload.files,
+    upload.previews,
+    details,
+    effectiveCurrency,
+  ]);
 
   const handleStartOver = useCallback(() => {
     setUpload(EMPTY_UPLOAD);
     setDetails(EMPTY_DETAILS);
+    setDetectedKey(null);
+    setDetectedFields([]);
+    detectSignatureRef.current = "";
     setGeneration({ state: "idle" });
     setView("studio");
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    if (lenisRef.current) {
+      lenisRef.current.scrollTo(0, { duration: 1.0 });
+    } else {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
   }, []);
 
-  const handleNavigate = useCallback((next: AppView) => {
-    setView(next);
-    setMobileOpen(false);
-    window.scrollTo({ top: 0, behavior: "smooth" });
+  const handleDetailsChange = useCallback(
+    (next: ProductDetails) => {
+      // Manual edits clear the "Detected from photo" flag for that field.
+      setDetectedFields((previous) =>
+        previous.filter(
+          (field) =>
+            next[field as keyof ProductDetails] ===
+            details[field as keyof ProductDetails],
+        ),
+      );
+      setDetails(next);
+    },
+    [details],
+  );
+
+  /** Record seconds from first upload to a successful export (copy/download). */
+  const recordExport = useCallback(() => {
+    const start = uploadStartedAtRef.current;
+    if (!start) return;
+    const seconds = Math.round((Date.now() - start) / 1000);
+    if (seconds < 0) return;
+    setExportTimings((previous) => [...previous, seconds].slice(-20));
+  }, []);
+
+  /** Demo fallback: show the saved example result, clearly labelled. */
+  const handleLoadDemoFallback = useCallback(() => {
+    setGeneration({
+      state: "done",
+      listing: DEMO_FALLBACK_LISTING,
+      exportText: "",
+      generatedAt: Date.now(),
+      demo: true,
+    });
+    setView("studio");
+    scrollToEditor();
+  }, [scrollToEditor]);
+
+  const handleLoadSampleWeak = useCallback(() => {
+    setDetails(SAMPLE_WEAK_DETAILS);
+    setDetectedKey(null);
+    setDetectedFields([]);
+    detectSignatureRef.current = "";
+    setGeneration({
+      state: "done",
+      listing: SAMPLE_WEAK_LISTING,
+      exportText: "",
+      generatedAt: Date.now(),
+      sample: true,
+    });
+    setView("studio");
+    scrollToEditor();
+  }, [scrollToEditor]);
+
+  const handleNavigate = useCallback(
+    (next: AppView) => {
+      setMobileOpen(false);
+      if (next === view) return;
+      if (transitionTimer.current)
+        window.clearTimeout(transitionTimer.current);
+
+      const scrollTop = () => {
+        if (lenisRef.current) {
+          lenisRef.current.scrollTo(0, { duration: 1.0 });
+        } else {
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }
+      };
+
+      // Branded transition: cover with the intro overlay, swap the view
+      // underneath, then reveal. Skipped for reduced-motion users.
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        setView(next);
+        scrollTop();
+        return;
+      }
+      setIntroPhase("show");
+      transitionTimer.current = window.setTimeout(() => {
+        setView(next);
+        scrollTop();
+        setIntroPhase("hide");
+        transitionTimer.current = window.setTimeout(
+          () => setIntroPhase("gone"),
+          550,
+        );
+      }, 650);
+    },
+    [view],
+  );
+
+  const handleDuplicateListing = useCallback((id: string) => {
+    setHistory((previous) => {
+      const source = previous.find((entry) => entry.id === id);
+      if (!source) return previous;
+      const copy: SessionListing = {
+        ...source,
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        listing: {
+          ...source.listing,
+          keyFeatures: [...source.listing.keyFeatures],
+        },
+        files: [...source.files],
+        imageSrcs: [...source.imageSrcs],
+        details: source.details ? { ...source.details } : undefined,
+        generatedAt: Date.now(),
+      };
+      return [copy, ...previous].slice(0, 8);
+    });
+  }, []);
+
+  const handleDeleteListing = useCallback((id: string) => {
+    setHistory((previous) => previous.filter((entry) => entry.id !== id));
   }, []);
 
   const handleOpenSession = useCallback(
@@ -363,6 +779,21 @@ export default function App() {
 
   return (
     <ToastProvider>
+      {introPhase !== "gone" && (
+        <motion.div
+          className="intro-overlay"
+          animate={{ opacity: introPhase === "hide" ? 0 : 1 }}
+          transition={{ duration: 0.45, ease: "easeOut" }}
+          aria-hidden="true"
+        >
+          <div className="intro-inner">
+            <div className="intro-word">Pixlist</div>
+            <div className="intro-bar">
+              <span />
+            </div>
+          </div>
+        </motion.div>
+      )}
       <div className="app-shell">
         <Sidebar
           view={view}
@@ -477,7 +908,11 @@ export default function App() {
                   backendOnline={backendOnline}
                   fileReady={upload.ready}
                   details={details}
-                  onDetailsChange={setDetails}
+                  onDetailsChange={handleDetailsChange}
+                  detectedKey={detectedKey}
+                  detectedFields={detectedFields}
+                  onLoadSampleWeak={handleLoadSampleWeak}
+                  onLoadDemoFallback={handleLoadDemoFallback}
                   onGenerate={handleGenerate}
                   onReview={scrollToEditor}
                   onRetryConfig={refreshStatus}
@@ -494,9 +929,13 @@ export default function App() {
                   <ListingResults
                     listing={generation.listing}
                     imageSrcs={upload.previews}
+                    sample={generation.sample}
+                    demo={generation.demo}
+                    onExported={recordExport}
                     generatedAt={generation.generatedAt}
                     details={details}
-                    currency={config?.currency}
+                    currency={effectiveCurrency}
+                    onCurrencyChange={handleCurrencyChange} detectedKey={detectedKey}
                   />
                 </motion.div>
               )}
@@ -518,9 +957,11 @@ export default function App() {
                   <ListingResults
                     listing={generation.previous.listing}
                     imageSrcs={upload.previews}
+                    onExported={recordExport}
                     generatedAt={generation.previous.generatedAt}
                     details={details}
-                    currency={config?.currency}
+                    currency={effectiveCurrency}
+                    onCurrencyChange={handleCurrencyChange} detectedKey={detectedKey}
                   />
                 </motion.div>
               )}
@@ -536,6 +977,7 @@ export default function App() {
                 onStartListing={() => handleNavigate("studio")}
                 onOpenListing={handleOpenSession}
                 onViewHistory={() => handleNavigate("history")}
+                exportTimings={exportTimings}
                 onRetryConfig={refreshStatus}
               />
             </div>
@@ -544,6 +986,8 @@ export default function App() {
               <History
                 history={history}
                 onOpenListing={handleOpenSession}
+                onDuplicateListing={handleDuplicateListing}
+                onDeleteListing={handleDeleteListing}
                 onStartListing={() => handleNavigate("studio")}
               />
             </div>

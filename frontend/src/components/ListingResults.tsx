@@ -22,9 +22,14 @@ import { toast } from "./Toast";
 interface ListingResultsProps {
   listing: ProductListing;
   imageSrcs: string[];
+  sample?: boolean;
+  demo?: boolean;
+  onExported?: () => void;
+  detectedKey?: string | null;
   generatedAt: number;
   details?: ProductDetails;
   currency?: string;
+  onCurrencyChange?: (currency: string) => void;
 }
 
 function cleanList(values: string[]): string[] {
@@ -38,9 +43,104 @@ function keywordList(keywords: string): string[] {
     .filter(Boolean);
 }
 
-function buildExportText(listing: ProductListing): string {
+type ExportPlatform = "generic" | "olx" | "facebook" | "ebay" | "vinted";
+
+const EXPORT_PLATFORMS: Array<{ value: ExportPlatform; label: string }> = [
+  { value: "generic", label: "Generic text" },
+  { value: "olx", label: "OLX" },
+  { value: "facebook", label: "Facebook Marketplace" },
+  { value: "ebay", label: "eBay" },
+  { value: "vinted", label: "Vinted" },
+];
+
+function hashtags(keywords: string): string[] {
+  return keywordList(keywords).map((tag) => `#${tag.replace(/\s+/g, "")}`);
+}
+
+function buildPlatformExportText(
+  listing: ProductListing,
+  platform: Exclude<ExportPlatform, "generic">,
+  features: string[],
+): string {
+  const lines: string[] = [];
+  const title = listing.productName.trim() || "Untitled product";
+  const body = [listing.shortDescription.trim(), listing.detailedDescription.trim()]
+    .filter(Boolean)
+    .join("\n\n");
+
+  if (platform === "ebay") {
+    lines.push(title, "");
+    if (listing.suggestedPrice.trim()) {
+      lines.push(
+        `Price: ${listing.suggestedPrice.trim()} (AI estimate — confirm before publishing)`,
+      );
+    }
+    if (listing.category.trim()) lines.push(`Category: ${listing.category.trim()}`);
+    if (body) lines.push("", "Description", body);
+    if (features.length) {
+      lines.push("", "Item specifics");
+      features.forEach((feature) => lines.push(`- ${feature}`));
+    }
+    if (listing.keywords.trim()) lines.push("", `Keywords: ${listing.keywords.trim()}`);
+  } else if (platform === "vinted") {
+    lines.push(title, "");
+    if (listing.category.trim()) lines.push(`Category: ${listing.category.trim()}`, "");
+    if (body) lines.push(body);
+    if (features.length) {
+      lines.push("", "Details:");
+      features.forEach((feature) => lines.push(`• ${feature}`));
+    }
+    const tags = hashtags(listing.keywords);
+    if (tags.length) lines.push("", tags.join(" "));
+  } else if (platform === "facebook") {
+    lines.push(title, "");
+    if (listing.suggestedPrice.trim()) {
+      lines.push(`Price: ${listing.suggestedPrice.trim()} (AI estimate)`);
+    }
+    if (listing.category.trim()) lines.push(`Category: ${listing.category.trim()}`);
+    if (body) lines.push("", body);
+    if (features.length) {
+      lines.push("", "Features:");
+      features.forEach((feature) => lines.push(`• ${feature}`));
+    }
+    if (listing.keywords.trim()) {
+      lines.push("", `Tags: ${listing.keywords.trim()}`);
+    }
+  } else {
+    // OLX: classifieds style — title first, price prominent, specs as bullets.
+    lines.push(title, "");
+    if (listing.suggestedPrice.trim()) {
+      lines.push(
+        `Price: ${listing.suggestedPrice.trim()} (AI estimate — negotiable, seller to confirm)`,
+      );
+    }
+    if (listing.category.trim()) lines.push(`Category: ${listing.category.trim()}`);
+    if (body) lines.push("", body);
+    if (features.length) {
+      lines.push("", "Details:");
+      features.forEach((feature) => lines.push(`• ${feature}`));
+    }
+    if (listing.keywords.trim()) {
+      lines.push("", `Keywords: ${listing.keywords.trim()}`);
+    }
+  }
+
+  if (listing.suggestedPriceNote.trim()) {
+    lines.push("", `Note: ${listing.suggestedPriceNote.trim()}`);
+  }
+  return lines.join("\n");
+}
+
+function buildExportText(
+  listing: ProductListing,
+  platform: ExportPlatform = "generic",
+): string {
   const lines: string[] = [];
   const features = cleanList(listing.keyFeatures);
+
+  if (platform !== "generic") {
+    return buildPlatformExportText(listing, platform, features);
+  }
 
   lines.push("=".repeat(50));
   lines.push("PRODUCT LISTING");
@@ -104,6 +204,22 @@ function copyWithFallback(text: string): boolean {
   }
 }
 
+/** Health checks that have a safe one-click fix (uses only existing data). */
+const FIXABLE_CHECKS = new Set([
+  "title-present",
+  "title-specificity",
+  "short-description",
+  "detailed-description",
+  "condition-stated",
+  "features-count",
+  "features-duplicate",
+  "keywords-count",
+  "keywords-relevance",
+  "keywords-duplicate",
+  "price-range",
+  "price-note",
+]);
+
 function slugify(value: string): string {
   return (
     value
@@ -144,9 +260,14 @@ function EditorSection({
 export function ListingResults({
   listing,
   imageSrcs,
+  sample,
+  demo,
+  onExported,
+  detectedKey,
   generatedAt,
   details,
   currency = "USD",
+  onCurrencyChange,
 }: ListingResultsProps) {
   const [draft, setDraft] = useState<ProductListing>(() => ({
     ...listing,
@@ -154,6 +275,38 @@ export function ListingResults({
   }));
   const [tagInput, setTagInput] = useState("");
   const [previewIndex, setPreviewIndex] = useState(0);
+  const [exportPlatform, setExportPlatform] =
+    useState<ExportPlatform>("generic");
+  const [extensionReady, setExtensionReady] = useState(false);
+  const [tilt, setTilt] = useState({ x: 0, y: 0 });
+
+  useEffect(() => {
+    // The extension bridge answers a postMessage ping (no DOM writes or
+    // inline scripts, which this app's CSP blocks). One retry covers the
+    // bridge loading after the app.
+    const onMessage = (event: MessageEvent) => {
+      if (event.origin !== window.location.origin) return;
+      const data = event.data as { type?: unknown } | null;
+      if (data?.type === "PIXLIST_AUTOFILL_READY") {
+        setExtensionReady(true);
+      }
+    };
+    window.addEventListener("message", onMessage);
+    window.postMessage(
+      { type: "PIXLIST_PING_AUTOFILL" },
+      window.location.origin,
+    );
+    const retry = window.setTimeout(() => {
+      window.postMessage(
+        { type: "PIXLIST_PING_AUTOFILL" },
+        window.location.origin,
+      );
+    }, 800);
+    return () => {
+      window.removeEventListener("message", onMessage);
+      window.clearTimeout(retry);
+    };
+  }, []);
   const [copiedField, setCopiedField] = useState<string | null>(null);
   const copyTimer = useRef<number | null>(null);
 
@@ -173,6 +326,7 @@ export function ListingResults({
     const markCopied = () => {
       setCopiedField(label);
       toast(`${label} copied`);
+      if (label === "Full listing") onExported?.();
       if (copyTimer.current) window.clearTimeout(copyTimer.current);
       copyTimer.current = window.setTimeout(() => setCopiedField(null), 1500);
     };
@@ -190,7 +344,7 @@ export function ListingResults({
 
     if (copyWithFallback(text)) markCopied();
     else toast("Could not copy to the clipboard", "error");
-  }, []);
+  }, [onExported]);
 
   const update = useCallback(
     <K extends keyof ProductListing>(key: K, value: ProductListing[K]) => {
@@ -261,7 +415,10 @@ export function ListingResults({
     ] ?? null;
   const features = cleanList(draft.keyFeatures);
   const tags = keywordList(draft.keywords);
-  const exportText = useMemo(() => buildExportText(draft), [draft]);
+  const exportText = useMemo(
+    () => buildExportText(draft, exportPlatform),
+    [draft, exportPlatform],
+  );
 
   // Honest pricing context: what the estimate is grounded in, and what is
   // still unknown. This never implies a live market lookup.
@@ -302,6 +459,209 @@ export function ListingResults({
     toast("Reverted to the AI draft", "info");
   }, [originalDraft]);
 
+  // Hand the current draft (+ up to 3 photos, ~3 MB cap) to the Pixlist
+  // Autofill browser extension, if installed. It fills OLX/Facebook forms
+  // for the seller to review and submit themselves — Pixlist never posts.
+  const sendToAutofill = useCallback(async () => {
+    try {
+      const photos: Array<{
+        name: string;
+        type: string;
+        dataBase64: string;
+      }> = [];
+      let totalBytes = 0;
+      for (const [index, src] of imageSrcs.slice(0, 3).entries()) {
+        const blob = await (await fetch(src)).blob();
+        if (totalBytes + blob.size > 3 * 1024 * 1024) break;
+        totalBytes += blob.size;
+        const bytes = new Uint8Array(await blob.arrayBuffer());
+        let binary = "";
+        const chunk = 0x8000;
+        for (let i = 0; i < bytes.length; i += chunk) {
+          binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+        }
+        photos.push({
+          name: `photo-${index + 1}.jpg`,
+          type: blob.type || "image/jpeg",
+          dataBase64: btoa(binary),
+        });
+      }
+      window.postMessage(
+        {
+          type: "PIXLIST_SEND_LISTING",
+          platform: exportPlatform === "generic" ? "olx" : exportPlatform,
+          detectedKey: detectedKey || "",
+          listing: draft,
+          brand: details?.brand?.trim() || "",
+          photos,
+        },
+        window.location.origin,
+      );
+      toast("Sent to Pixlist Autofill — open OLX/Facebook and click Fill");
+    } catch {
+      toast("Could not prepare photos for autofill", "error");
+    }
+  }, [draft, exportPlatform, imageSrcs]);
+
+  // One-click fixes for common Health Check issues. Every fix only
+  // rearranges information already in the draft/details — it never invents
+  // facts (condition fixes require a seller-provided condition).
+  const applyFix = useCallback(
+    (checkId: string) => {
+      const unique = (items: string[]) => {
+        const seen = new Set<string>();
+        return items.filter((item) => {
+          const key = item.trim().toLowerCase();
+          if (!key || seen.has(key)) return false;
+          seen.add(key);
+          return true;
+        });
+      };
+      const appendSentence = (text: string, addition: string) => {
+        const base = text.trim();
+        const tail = addition.trim();
+        if (!tail || base.toLowerCase().includes(tail.toLowerCase()))
+          return base;
+        return base
+          ? `${base}${/[.!?]$/.test(base) ? " " : ". "}${tail}`
+          : tail;
+      };
+
+      switch (checkId) {
+        case "title-present":
+        case "title-specificity": {
+          const parts = unique([
+            details?.brand ?? "",
+            details?.model ?? "",
+            details?.colour ?? "",
+            draft.category,
+            details?.size?.trim() ? `Size ${details.size.trim()}` : "",
+            ...draft.keyFeatures
+              .map((f) => f.trim().split(/\s+/).slice(0, 3).join(" "))
+              .filter(Boolean),
+            draft.productName,
+          ]);
+          let nextTitle = parts.join(" ").replace(/\s+/g, " ").trim();
+          if (nextTitle.length > 110)
+            nextTitle = nextTitle.slice(0, 110).trim();
+          if (nextTitle && nextTitle !== draft.productName)
+            update("productName", nextTitle);
+          break;
+        }
+        case "short-description": {
+          const addition = features.length
+            ? `Featuring ${features[0]}.`
+            : draft.category.trim()
+              ? `Listed in the ${draft.category.trim()} category.`
+              : "";
+          if (addition)
+            update(
+              "shortDescription",
+              appendSentence(draft.shortDescription, addition),
+            );
+          break;
+        }
+        case "detailed-description": {
+          let next = draft.detailedDescription.trim();
+          if (features.length)
+            next = appendSentence(next, `Key points: ${features.join(", ")}.`);
+          const cond = details?.condition?.trim() ?? "";
+          if (cond && !next.toLowerCase().includes(cond.toLowerCase()))
+            next = appendSentence(next, `Condition: ${cond}.`);
+          if (!next && draft.shortDescription.trim())
+            next = draft.shortDescription.trim();
+          if (next && next !== draft.detailedDescription)
+            update("detailedDescription", next);
+          break;
+        }
+        case "condition-stated": {
+          const cond = details?.condition?.trim() ?? "";
+          if (cond)
+            update(
+              "detailedDescription",
+              appendSentence(
+                draft.detailedDescription,
+                `Condition: ${cond}.`,
+              ),
+            );
+          break;
+        }
+        case "features-count": {
+          const candidates = unique([
+            details?.brand?.trim() ? `Brand: ${details.brand.trim()}` : "",
+            details?.model?.trim() ? `Model: ${details.model.trim()}` : "",
+            details?.colour?.trim() ? `Colour: ${details.colour.trim()}` : "",
+            details?.size?.trim() ? `Size: ${details.size.trim()}` : "",
+            draft.category.trim() ? `${draft.category.trim()} item` : "",
+          ]);
+          const existing = new Set(
+            features.map((f) => f.toLowerCase()),
+          );
+          const merged = [
+            ...features,
+            ...candidates.filter((c) => !existing.has(c.toLowerCase())),
+          ];
+          if (merged.length > features.length)
+            update("keyFeatures", merged.slice(0, 6));
+          break;
+        }
+        case "features-duplicate": {
+          update("keyFeatures", unique(features));
+          break;
+        }
+        case "keywords-count":
+        case "keywords-relevance":
+        case "keywords-duplicate": {
+          const wordsFrom = (text: string) =>
+            text.toLowerCase().match(/[a-z0-9]+/g)?.filter((w) => w.length >= 3) ??
+            [];
+          const pool = unique([
+            ...wordsFrom(draft.productName),
+            ...wordsFrom(draft.category),
+            details?.colour?.trim().toLowerCase() ?? "",
+            details?.size?.trim()
+              ? `size ${details.size.trim().toLowerCase()}`
+              : "",
+            ...wordsFrom(features.join(" ")),
+          ]);
+          if (pool.length)
+            update("keywords", pool.slice(0, 8).join(", "));
+          break;
+        }
+        case "price-range": {
+          const match = draft.suggestedPrice.match(/\d[\d,]*(?:\.\d+)?/);
+          if (match) {
+            const n = parseFloat(match[0].replace(/,/g, ""));
+            if (n > 0) {
+              const prefix =
+                draft.suggestedPrice.match(/^[^\d]*/)?.[0].trim() ?? "";
+              const suffix = draft.suggestedPrice
+                .slice(draft.suggestedPrice.indexOf(match[0]) + match[0].length)
+                .trim();
+              const fmt = (v: number) =>
+                Math.round(v).toLocaleString("en-IN");
+              update(
+                "suggestedPrice",
+                `${prefix ? `${prefix} ` : ""}${fmt(n)} - ${fmt(n * 1.25)}${suffix ? ` ${suffix}` : ""}`,
+              );
+            }
+          }
+          break;
+        }
+        case "price-note": {
+          update(
+            "suggestedPriceNote",
+            "AI estimate based on the photos and details provided; adjust for your market, condition, fees and exact specifications.",
+          );
+          break;
+        }
+        default:
+          break;
+      }
+    },
+    [draft, details, features, update],
+  );
+
   const download = useCallback(() => {
     try {
       const blob = new Blob([exportText], {
@@ -315,11 +675,12 @@ export function ListingResults({
       anchor.click();
       document.body.removeChild(anchor);
       URL.revokeObjectURL(url);
+      onExported?.();
       toast("Listing downloaded as .txt");
     } catch {
       toast("Could not download the listing", "error");
     }
-  }, [draft.productName, exportText]);
+  }, [draft.productName, exportText, onExported]);
 
   const generatedLabel = new Date(generatedAt).toLocaleTimeString(undefined, {
     hour: "2-digit",
@@ -365,7 +726,11 @@ export function ListingResults({
         <div className="section-side">
           <span className="chip chip-accent">
             <Sparkles size={9} strokeWidth={2.2} aria-hidden />
-            AI draft
+            {demo
+              ? "Saved example"
+              : sample
+                ? "Sample weak listing"
+                : "AI draft"}
           </span>
           <span className="chip">Generated {generatedLabel}</span>
         </div>
@@ -399,7 +764,7 @@ export function ListingResults({
             <span className={`chip health-grade is-${healthTone}`}>
               {health.grade}
             </span>
-            <span className="health-score">
+            <span className="health-score health-score-pop" key={health.score}>
               {health.score}
               <span className="health-score-max">/100</span>
             </span>
@@ -426,32 +791,85 @@ export function ListingResults({
             All checks pass — complete, specific, and ready to export.
           </p>
         ) : (
-          <ul className="health-list">
-            {health.issues.map((item) => (
-              <li key={item.id} className={`health-item is-${item.status}`}>
-                {item.status === "fail" ? (
-                  <AlertTriangle size={14} strokeWidth={2} aria-hidden />
-                ) : (
-                  <CircleHelp size={14} strokeWidth={2} aria-hidden />
-                )}
-                <span className="health-item-body">
-                  <span className="health-item-label">{item.label}</span>
-                  <span className="health-item-detail">
-                    {item.detail}
-                    {item.suggestion ? ` ${item.suggestion}` : ""}
+          <>
+            <ul className="health-list">
+              {health.issues.slice(0, 3).map((item) => (
+                <li key={item.id} className={`health-item is-${item.status}`}>
+                  {item.status === "fail" ? (
+                    <AlertTriangle size={14} strokeWidth={2} aria-hidden />
+                  ) : (
+                    <CircleHelp size={14} strokeWidth={2} aria-hidden />
+                  )}
+                  <span className="health-item-body">
+                    <span className="health-item-label">{item.label}</span>
+                    <span className="health-item-detail">
+                      {item.detail}
+                      {item.suggestion ? ` ${item.suggestion}` : ""}
+                    </span>
                   </span>
-                </span>
-              </li>
-            ))}
-          </ul>
+                  {FIXABLE_CHECKS.has(item.id) &&
+                    (item.id !== "condition-stated" ||
+                      Boolean(details?.condition?.trim())) && (
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm health-fix-btn"
+                        onClick={() => applyFix(item.id)}
+                      >
+                        Fix this
+                      </button>
+                    )}
+                </li>
+              ))}
+            </ul>
+            <details className="health-all">
+              <summary>All {health.checks.length} rules</summary>
+              <ul className="health-list health-all-list">
+                {health.checks.map((item) => (
+                  <li
+                    key={item.id}
+                    className={`health-item is-${item.status}`}
+                  >
+                    {item.status === "pass" ? (
+                      <Check size={13} strokeWidth={2.4} aria-hidden />
+                    ) : item.status === "fail" ? (
+                      <AlertTriangle size={13} strokeWidth={2} aria-hidden />
+                    ) : (
+                      <CircleHelp size={13} strokeWidth={2} aria-hidden />
+                    )}
+                    <span className="health-item-body">
+                      <span className="health-item-label">{item.label}</span>
+                      <span className="health-item-detail">{item.detail}</span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          </>
         )}
       </div>
 
       <div className="listing-grid">
         <article className="preview-card" aria-label="Live listing preview">
-          <div className="preview-media">
+          <div
+            className="preview-media"
+            onMouseMove={(event) => {
+              const rect = event.currentTarget.getBoundingClientRect();
+              setTilt({
+                x: (event.clientX - rect.left) / rect.width - 0.5,
+                y: (event.clientY - rect.top) / rect.height - 0.5,
+              });
+            }}
+            onMouseLeave={() => setTilt({ x: 0, y: 0 })}
+          >
             {previewSrc ? (
-              <img src={previewSrc} alt="Product being listed" />
+              <img
+                src={previewSrc}
+                alt="Product being listed"
+                className="preview-parallax-img"
+                style={{
+                  transform: `scale(1.07) translate(${-tilt.x * 12}px, ${-tilt.y * 12}px)`,
+                }}
+              />
             ) : (
               <div className="preview-media-empty">
                 <ImageIcon size={20} strokeWidth={1.5} aria-hidden />
@@ -827,6 +1245,30 @@ export function ListingResults({
                 </div>
               </div>
 
+              {onCurrencyChange && (
+                <div className="currency-row">
+                  <label htmlFor="listing-currency">Currency</label>
+                  <select
+                    id="listing-currency"
+                    className="input currency-select"
+                    value={currency}
+                    onChange={(event) =>
+                      onCurrencyChange(event.target.value)
+                    }
+                    aria-label="Pricing currency (applies on next generation)"
+                  >
+                    {["INR", "USD", "EUR", "GBP", "AED"].map((code) => (
+                      <option key={code} value={code}>
+                        {code}
+                      </option>
+                    ))}
+                  </select>
+                  <span className="field-label-hint">
+                    Applies on next generation
+                  </span>
+                </div>
+              )}
+
               <div className="price-basis">
                 <div className="price-basis-head">
                   <span className="price-basis-title">
@@ -930,12 +1372,61 @@ export function ListingResults({
                 <div>
                   <div className="export-title">Export listing</div>
                   <div className="export-sub">
-                    Plain text · reflects your edits
+                    {
+                      EXPORT_PLATFORMS.find(
+                        (option) => option.value === exportPlatform,
+                      )?.label
+                    }{" "}
+                    format · reflects your edits
                   </div>
                 </div>
               </div>
 
               <div className="export-actions">
+                <label className="export-platform">
+                  <span>Platform format</span>
+                  <select
+                    className="input export-platform-select"
+                    value={exportPlatform}
+                    onChange={(event) =>
+                      setExportPlatform(event.target.value as ExportPlatform)
+                    }
+                    aria-label="Export platform format"
+                  >
+                    {EXPORT_PLATFORMS.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <a
+                  className="btn btn-secondary btn-sm"
+                  href="https://www.olx.in/posting"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Sell on OLX ↗
+                </a>
+                <a
+                  className="btn btn-secondary btn-sm"
+                  href="https://www.facebook.com/marketplace/create/item/"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Sell on Facebook ↗
+                </a>
+                {extensionReady && (
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    onClick={sendToAutofill}
+                    title="Send this draft to the Pixlist Autofill extension (OLX / Facebook)"
+                  >
+                    <Sparkles size={12} strokeWidth={2} aria-hidden />
+                    Send to autofill
+                  </button>
+                )}
                 <button
                   type="button"
                   className="btn btn-secondary btn-sm"

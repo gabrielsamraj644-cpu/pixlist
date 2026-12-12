@@ -15,6 +15,7 @@ import type { ProductDetails, ProductType } from "../types";
 interface ProductDetailsFormProps {
   value: ProductDetails;
   onChange: (next: ProductDetails) => void;
+  detectedFields?: string[];
   disabled?: boolean;
 }
 
@@ -38,6 +39,7 @@ function parseStorageType(storage: string): string {
 export function ProductDetailsForm({
   value,
   onChange,
+  detectedFields,
   disabled = false,
 }: ProductDetailsFormProps) {
   const [open, setOpen] = useState(true);
@@ -173,16 +175,27 @@ export function ProductDetailsForm({
             {genericFields.map((field) => (
               <label className="details-field" key={field}>
                 <span className="details-label">
-                  {DETAIL_FIELD_META[field].label}
+                  {value.productType === "retail" && field === "model"
+                    ? "Variant / pack"
+                    : DETAIL_FIELD_META[field].label}
                 </span>
                 <input
                   className="input"
                   type="text"
                   value={value[field]}
                   onChange={(event) => set(field, event.target.value)}
-                  placeholder={DETAIL_FIELD_META[field].placeholder}
+                  placeholder={
+                    value.productType === "retail" && field === "model"
+                      ? "e.g. Gold Milk 500ml, Masala Maggi 12-pack"
+                      : DETAIL_FIELD_META[field].placeholder
+                  }
                   disabled={disabled}
                 />
+                {detectedFields?.includes(field) && (
+                  <span className="details-field-hint">
+                    Detected from photo — confirm or edit
+                  </span>
+                )}
               </label>
             ))}
 

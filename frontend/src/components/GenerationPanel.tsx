@@ -10,6 +10,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { ProductDetailsForm } from "./ProductDetails";
+import { DETECTION_LABELS } from "../details";
 import type {
   ConfigResponse,
   GenerationStatus,
@@ -23,6 +24,10 @@ interface GenerationPanelProps {
   configError: string | null;
   backendOnline: boolean | null;
   fileReady: boolean;
+  detectedKey?: string | null;
+  detectedFields?: string[];
+  onLoadSampleWeak?: () => void;
+  onLoadDemoFallback?: () => void;
   details: ProductDetails;
   onDetailsChange: (next: ProductDetails) => void;
   onGenerate: () => void;
@@ -30,11 +35,15 @@ interface GenerationPanelProps {
   onRetryConfig: () => void;
 }
 
+// Honest pipeline: detection (when Auto) already ran at upload time. The
+// main generation is ONE Gemini call that writes copy, category, keywords
+// and price together; quality scoring then runs locally in the browser.
+// Stage highlighting is elapsed-time based, so labels describe the pipeline
+// rather than guaranteeing which sub-step is running inside the API call.
 const STAGES = [
-  { label: "Reading image", at: 0 },
-  { label: "Identifying product", at: 4 },
-  { label: "Writing copy", at: 9 },
-  { label: "Pricing estimate", at: 15 },
+  { label: "Reading photo(s)", at: 0 },
+  { label: "Gemini call — copy, category, keywords & price", at: 2 },
+  { label: "Scoring quality in your browser", at: 10 },
 ];
 
 function formatElapsed(seconds: number): string {
@@ -150,6 +159,10 @@ export function GenerationPanel({
   configError,
   backendOnline,
   fileReady,
+  detectedKey,
+  detectedFields,
+  onLoadSampleWeak,
+  onLoadDemoFallback,
   details,
   onDetailsChange,
   onGenerate,
@@ -261,6 +274,16 @@ export function GenerationPanel({
               <RotateCcw size={11} strokeWidth={2} />
               Retry connection
             </button>
+            {onLoadDemoFallback && (
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm alert-action"
+                onClick={onLoadDemoFallback}
+              >
+                <Sparkles size={11} strokeWidth={2} />
+                Load saved example
+              </button>
+            )}
           </div>
         </div>
       )}
@@ -287,8 +310,34 @@ export function GenerationPanel({
       <ProductDetailsForm
         value={details}
         onChange={onDetailsChange}
+        detectedFields={detectedFields}
         disabled={isGenerating}
       />
+
+      {detectedKey && (
+        <div className="detected-chip" role="status">
+          <Sparkles size={12} strokeWidth={2} aria-hidden />
+          <span>
+            Detected from photo:{" "}
+            <strong>{DETECTION_LABELS[detectedKey] ?? detectedKey}</strong>
+            {["laptop", "phone", "tablet", "computer"].includes(detectedKey)
+              ? " — computing specs are shown in Product details above."
+              : " — detail fields updated below."}
+          </span>
+        </div>
+      )}
+
+      {onLoadSampleWeak && (
+        <button
+          type="button"
+          className="btn btn-secondary btn-block demo-sample-btn"
+          onClick={onLoadSampleWeak}
+          disabled={isGenerating}
+        >
+          <Sparkles size={13} strokeWidth={2} aria-hidden />
+          Load sample weak listing
+        </button>
+      )}
 
       <div className="studio-status-line" aria-label="Generation readiness">
         <StatusItem
@@ -349,7 +398,7 @@ export function GenerationPanel({
 
         <div className="generate-hint">
           {isGenerating
-            ? "Gemini is analysing your photo. Keep this tab open."
+            ? "One Gemini call writes the copy, category, keywords and price together. Quality scoring runs in your browser right after it returns."
             : !fileReady
               ? "Upload a product photo to enable generation."
               : isDone
@@ -363,7 +412,7 @@ export function GenerationPanel({
       {isGenerating && (
         <div className="gen-progress" aria-live="polite">
           <div className="gen-progress-head">
-            <span>Analysing your product photo</span>
+            <span>Running the Pixlist pipeline</span>
             <span className="gen-progress-time">
               {formatElapsed(elapsed)}
             </span>
@@ -434,6 +483,16 @@ export function GenerationPanel({
               <RotateCcw size={11} strokeWidth={2} />
               Try again
             </button>
+            {onLoadDemoFallback && (
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm alert-action"
+                onClick={onLoadDemoFallback}
+              >
+                <Sparkles size={11} strokeWidth={2} />
+                Load saved example instead
+              </button>
+            )}
           </div>
         </div>
       )}

@@ -7,7 +7,7 @@
  * forwards to Gemini.
  */
 
-import type { ProductDetails, ProductType } from "./types";
+import type { ProductDetails, ProductListing, ProductType } from "./types";
 
 export const EMPTY_DETAILS: ProductDetails = {
   productType: "auto",
@@ -23,6 +23,9 @@ export const EMPTY_DETAILS: ProductDetails = {
   material: "",
   colour: "",
   dimensions: "",
+  mrp: "",
+  expiry: "",
+  quantity: "",
   specs: "",
 };
 
@@ -35,6 +38,7 @@ export const PRODUCT_TYPES: Array<{
   { value: "clothing", label: "Clothing & shoes" },
   { value: "furniture", label: "Furniture" },
   { value: "home", label: "Home & kitchen" },
+  { value: "retail", label: "Retail / FMCG" },
   { value: "other", label: "Something else" },
 ];
 
@@ -78,6 +82,9 @@ const TEXT_FIELDS: DetailField[] = [
   "material",
   "colour",
   "dimensions",
+  "mrp",
+  "expiry",
+  "quantity",
   "specs",
 ];
 
@@ -101,6 +108,15 @@ export const DETAIL_FIELD_META: Record<
     label: "Dimensions",
     placeholder: "e.g. 120 × 60 × 75 cm",
   },
+  mrp: { label: "MRP / printed price", placeholder: "e.g. ₹49 printed MRP" },
+  expiry: {
+    label: "Expiry / best before",
+    placeholder: "e.g. Exp 08/2027, best before 6 months",
+  },
+  quantity: {
+    label: "Quantity / weight",
+    placeholder: "e.g. 500 g, 750 ml, pack of 6",
+  },
   specs: {
     label: "Other details",
     placeholder: "Anything else a buyer should know",
@@ -115,16 +131,24 @@ export const DETAIL_FIELD_META: Record<
 export function fieldsForType(type: ProductType): DetailField[] {
   switch (type) {
     case "electronics":
-      return ["brand", "model", "processor", "gpu", "ram", "storage"];
+      return ["brand", "model", "processor", "gpu", "ram", "storage", "colour"];
     case "clothing":
       return ["brand", "size", "material", "colour"];
     case "furniture":
       return ["brand", "dimensions", "material", "colour"];
     case "home":
       return ["brand", "model", "material", "dimensions", "colour"];
+    case "retail":
+      return ["brand", "model", "quantity", "mrp", "expiry"];
     default:
       return ["brand", "model", "colour"];
   }
+}
+
+/** Display label for a detail field; retail listings call `model` a variant/pack. */
+export function labelFor(field: DetailField, type: ProductType): string {
+  if (type === "retail" && field === "model") return "Variant / pack";
+  return DETAIL_FIELD_META[field].label;
 }
 
 /** True when the seller has entered at least one detail. */
@@ -177,10 +201,100 @@ export function inferProductType(category: string): ProductType {
   if (/furniture|chair|table|sofa|desk|shelf|cabinet|bed\b/.test(text)) {
     return "furniture";
   }
+  if (
+    /grocer|food|beverage|beauty|cosmetic|snack|detergent|personal care|household supplies|pet supplies|supplement/.test(
+      text,
+    )
+  ) {
+    return "retail";
+  }
   if (/home|kitchen|cookware|decor|garden/.test(text)) {
     return "home";
   }
   return "other";
+}
+
+/** Human labels for /detect keys. */
+export const DETECTION_LABELS: Record<string, string> = {
+  laptop: "Laptop",
+  phone: "Phone",
+  tablet: "Tablet",
+  computer: "Computer",
+  electronics: "Electronics",
+  clothing: "Clothing & shoes",
+  furniture: "Furniture",
+  home: "Home & kitchen",
+  retail: "Retail / FMCG",
+  other: "Other product",
+};
+
+/** Map a /detect key to the details-form product type. Computing devices
+ *  (laptop/phone/tablet/computer) map to Electronics so their spec fields
+ *  (RAM/storage/CPU/GPU) open automatically. Unknown keys stay "other". */
+export function productTypeForDetection(detected: string): ProductType {
+  const key = detected.toLowerCase();
+  if (["laptop", "phone", "tablet", "computer", "electronics"].includes(key)) {
+    return "electronics";
+  }
+  if (key === "clothing") return "clothing";
+  if (key === "furniture") return "furniture";
+  if (key === "home") return "home";
+  if (key === "retail") return "retail";
+  return "other";
+}
+
+const KNOWN_BRANDS = new Set([
+  "dell", "hp", "lenovo", "apple", "samsung", "sony", "lg", "asus", "acer",
+  "msi", "nike", "adidas", "puma", "zara", "ikea", "boat", "jbl", "bose",
+  "canon", "nikon", "amul", "maggi", "parle", "boat",
+]);
+
+const KNOWN_COLOURS = [
+  "black", "white", "red", "blue", "green", "yellow", "orange", "pink",
+  "purple", "brown", "grey", "gray", "silver", "gold", "navy", "olive",
+  "maroon", "beige", "cream", "transparent",
+];
+
+/**
+ * Pre-fill optional details from what the AI reported seeing (its listing
+ * copy), so a photo-only submission still ends with useful known fields.
+ * Strictly extractive: product type from category, brand only from an
+ * explicit "Brand:" feature or a known-brand title word, model only from
+ * an explicit "Model:" feature, colour only when a known colour word
+ * appears in the copy. Existing seller values are never overwritten.
+ */
+export function extractDetectedDetails(
+  listing: ProductListing,
+  current: ProductDetails,
+): Partial<ProductDetails> {
+  const found: Partial<ProductDetails> = {};
+
+  if (current.productType === "auto") {
+    const mapped = inferProductType(listing.category);
+    if (mapped !== "other") found.productType = mapped;
+  }
+
+  const features = listing.keyFeatures.map((f) => f.trim()).filter(Boolean);
+  const brandFeature = features.find((f) => /^brand\s*:/i.test(f))?.match(/:\s*(.+)$/)?.[1]?.trim();
+  if (!current.brand.trim()) {
+    const titleFirst = listing.productName.trim().split(/\s+/)[0] ?? "";
+    if (brandFeature) found.brand = brandFeature;
+    else if (KNOWN_BRANDS.has(titleFirst.toLowerCase().replace(/[^a-z&]/g, "")))
+      found.brand = titleFirst;
+  }
+
+  const modelFeature = features.find((f) => /^model\s*:/i.test(f))?.match(/:\s*(.+)$/)?.[1]?.trim();
+  if (!current.model.trim() && modelFeature) found.model = modelFeature;
+
+  if (!current.colour.trim()) {
+    const haystack = [listing.productName, ...features, listing.shortDescription]
+      .join(" ")
+      .toLowerCase();
+    const colour = KNOWN_COLOURS.find((c) => new RegExp(`\\b${c}\\b`).test(haystack));
+    if (colour) found.colour = colour[0].toUpperCase() + colour.slice(1);
+  }
+
+  return found;
 }
 
 export interface DetailStatus {
@@ -208,11 +322,11 @@ export function detailStatus(
   const missing: string[] = [];
 
   knownFields.forEach((field) => {
-    if (safe[field].trim()) known.push(DETAIL_FIELD_META[field].label);
+    if (safe[field].trim()) known.push(labelFor(field, type));
   });
 
   coreFields.forEach((field) => {
-    if (!safe[field].trim()) missing.push(DETAIL_FIELD_META[field].label);
+    if (!safe[field].trim()) missing.push(labelFor(field, type));
   });
 
   return { type, known, missing };
@@ -280,7 +394,7 @@ export function buildDetailsText(details: ProductDetails): string {
 
   const shownFields = new Set<DetailField>(fieldsForType(safe.productType));
   fieldsForType(safe.productType).forEach((field) => {
-    push(DETAIL_FIELD_META[field].label, safe[field]);
+    push(labelFor(field, safe.productType), safe[field]);
   });
 
   // Computing specs are collected for Electronics and Auto-detect alike (an

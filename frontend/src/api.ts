@@ -229,13 +229,32 @@ export async function fetchConfig(): Promise<ConfigResponse> {
   };
 }
 
+/** First pass: classify the main product in the photos (assistive only). */
+export async function detectProductType(files: File[]): Promise<string> {
+  const form = new FormData();
+  files.forEach((file) => form.append("files", file));
+
+  const response = await request(
+    "/detect",
+    { method: "POST", body: form },
+    GENERATE_TIMEOUT_MS,
+  );
+
+  if (!response.ok) throw await errorFrom(response, "/detect");
+
+  const payload = (await response.json()) as { detected?: unknown };
+  return toText(payload.detected) || "other";
+}
+
 /** Upload one or more product photos and generate a listing. */
 export async function generateListing(
   files: File[],
   details?: ProductDetails,
+  currency?: string,
 ): Promise<GenerateResponse> {
   const form = new FormData();
   files.forEach((file) => form.append("files", file));
+  if (currency) form.append("currency", currency);
 
   // Optional: seller-provided specs a photo cannot show. Omitted entirely when
   // empty so older backend behaviour is unchanged.

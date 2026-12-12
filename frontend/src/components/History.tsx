@@ -1,18 +1,22 @@
 import {
   ArrowRight,
   Camera,
+  Copy,
   Download,
   History as HistoryIcon,
   Image as ImageIcon,
   Plus,
   SlidersHorizontal,
   Sparkles,
+  Trash2,
 } from "lucide-react";
 import type { SessionListing } from "../types";
 
 interface HistoryProps {
   history: SessionListing[];
   onOpenListing: (item: SessionListing) => void;
+  onDuplicateListing?: (id: string) => void;
+  onDeleteListing?: (id: string) => void;
   onStartListing: () => void;
 }
 
@@ -35,6 +39,8 @@ function tagCount(keywords: string): number {
 export function History({
   history,
   onOpenListing,
+  onDuplicateListing,
+  onDeleteListing,
   onStartListing,
 }: HistoryProps) {
   return (
@@ -43,11 +49,12 @@ export function History({
         <div className="history-toolbar-copy">
           <span className="history-count">
             <HistoryIcon size={13} strokeWidth={1.9} aria-hidden />
-            {history.length} {history.length === 1 ? "draft" : "drafts"} in this
-            session
+            {history.length} {history.length === 1 ? "draft" : "drafts"} saved
+            in this browser
           </span>
           <span className="history-note">
-            Session only — reloading the page clears them.
+            Saved locally — survives refreshes. Photos are capped to keep
+            storage small.
           </span>
         </div>
         <button
@@ -106,13 +113,17 @@ export function History({
           {history.map((item) => {
             const tags = tagCount(item.listing.keywords);
             return (
-              <button
+              <div
                 key={item.id}
-                type="button"
                 className="history-card"
-                onClick={() => onOpenListing(item)}
-                aria-label={`Open draft ${item.listing.productName || "Untitled product"}`}
+                data-reveal="true"
               >
+                <button
+                  type="button"
+                  className="history-card-main"
+                  onClick={() => onOpenListing(item)}
+                  aria-label={`Open draft ${item.listing.productName || "Untitled product"}`}
+                >
                 <span className="history-thumb">
                   {item.imageSrcs[0] ? (
                     <img src={item.imageSrcs[0]} alt="" />
@@ -153,7 +164,28 @@ export function History({
                     <ArrowRight size={12} strokeWidth={2.2} aria-hidden />
                   </span>
                 </span>
-              </button>
+                </button>
+                <div className="history-card-actions">
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => onDuplicateListing?.(item.id)}
+                    disabled={!onDuplicateListing}
+                  >
+                    <Copy size={12} strokeWidth={2} aria-hidden />
+                    Duplicate
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm history-delete-btn"
+                    onClick={() => onDeleteListing?.(item.id)}
+                    disabled={!onDeleteListing}
+                  >
+                    <Trash2 size={12} strokeWidth={2} aria-hidden />
+                    Delete
+                  </button>
+                </div>
+              </div>
             );
           })}
         </div>

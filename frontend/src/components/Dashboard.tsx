@@ -10,6 +10,7 @@ import {
   Server,
   SlidersHorizontal,
   Sparkles,
+  Timer,
   Upload,
 } from "lucide-react";
 import { BASE_URL } from "../api";
@@ -21,6 +22,7 @@ interface DashboardProps {
   configError: string | null;
   backendOnline: boolean | null;
   history: SessionListing[];
+  exportTimings?: number[];
   onStartListing: () => void;
   onOpenListing: (item: SessionListing) => void;
   onViewHistory: () => void;
@@ -48,6 +50,7 @@ export function Dashboard({
   configError,
   backendOnline,
   history,
+  exportTimings,
   onStartListing,
   onOpenListing,
   onViewHistory,
@@ -81,6 +84,21 @@ export function Dashboard({
       ? "is-warn"
       : "";
 
+  const exportAvgSeconds = exportTimings?.length
+    ? Math.round(
+        exportTimings.reduce((sum, value) => sum + value, 0) /
+          exportTimings.length,
+      )
+    : null;
+  const exportAvgLabel =
+    exportAvgSeconds === null
+      ? "—"
+      : exportAvgSeconds < 60
+        ? `${exportAvgSeconds}s`
+        : `${Math.floor(exportAvgSeconds / 60)}m ${String(
+            exportAvgSeconds % 60,
+          ).padStart(2, "0")}s`;
+
   const maxMb = config?.maxUploadSizeMb ?? 10;
   const formats = (
     config?.allowedExtensions?.length
@@ -99,8 +117,19 @@ export function Dashboard({
             <Sparkles size={11} strokeWidth={2} aria-hidden />
             <span className="brand-word">Pixlist</span> · Product studio
           </div>
-          <h2 className="hero-title">
-            Turn a product photo into a listing worth buying.
+          <h2
+            className="hero-title"
+            aria-label="Turn a product photo into a listing worth buying."
+          >
+            <span className="hero-line">
+              <span className="hero-line-inner">Turn a product photo</span>
+            </span>
+            <span className="hero-line">
+              <span className="hero-line-inner">into a listing</span>
+            </span>
+            <span className="hero-line">
+              <span className="hero-line-inner">worth buying.</span>
+            </span>
           </h2>
           <p className="hero-text">
             Upload one clear photo. Gemini drafts the title, description,
@@ -148,7 +177,30 @@ export function Dashboard({
         </aside>
       </section>
 
-      <div className="overview-strip" aria-label="Workspace status">
+      <div className="marquee" aria-hidden="true">
+        <div className="marquee-track">
+          {[0, 1].map((copy) => (
+            <span className="marquee-group" key={copy}>
+              {["Upload", "Generate", "Refine", "Export", "Pixlist"].map(
+                (word, index) => (
+                  <span className="marquee-item" key={word}>
+                    <span className={index % 2 ? "marquee-outline" : ""}>
+                      {word}
+                    </span>
+                    <span className="marquee-sep">✦</span>
+                  </span>
+                ),
+              )}
+            </span>
+          ))}
+        </div>
+      </div>
+
+      <div
+        className="overview-strip"
+        aria-label="Workspace status"
+        data-reveal="true"
+      >
         <div className="overview-strip-item">
           <span
             className={`overview-dot ${backendTone}`}
@@ -180,6 +232,11 @@ export function Dashboard({
           <span className="overview-dot" aria-hidden />
           <span className="overview-strip-label">Session drafts</span>
           <span className="overview-strip-value">{history.length}</span>
+        </div>
+        <div className="overview-strip-item">
+          <Timer size={12} strokeWidth={1.9} aria-hidden />
+          <span className="overview-strip-label">Avg to export</span>
+          <span className="overview-strip-value">{exportAvgLabel}</span>
         </div>
       </div>
 
@@ -229,7 +286,7 @@ export function Dashboard({
       )}
 
       <div className="dash-grid">
-        <section className="panel" aria-labelledby="recent-title">
+        <section className="panel" aria-labelledby="recent-title" data-reveal="true">
           <div className="panel-head">
             <div className="panel-title" id="recent-title">
               <span className="panel-title-icon" aria-hidden>
