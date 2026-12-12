@@ -239,6 +239,34 @@ function whenAssetsReady(): Promise<void> {
   return assetsReadyPromise;
 }
 
+function initialUiVersion(): "frost" | "ledger" {
+  const rawUi = document.documentElement.dataset.ui;
+  const initial = rawUi === "frost" || rawUi === "v1" ? "frost" : "ledger";
+  document.documentElement.dataset.ui = initial;
+  return initial;
+}
+
+/**
+ * Brightness default per version: Ledger defaults to light, Frost to dark.
+ * A brightness the user picked inside a version is remembered per version
+ * (pixlist-theme-<version>); the legacy shared key is the next fallback.
+ */
+function brightnessForVersion(
+  version: "frost" | "ledger",
+): "dark" | "light" {
+  try {
+    const perVersion = window.localStorage.getItem(
+      `pixlist-theme-${version}`,
+    );
+    if (perVersion === "light" || perVersion === "dark") return perVersion;
+    const legacy = window.localStorage.getItem("pixlist-theme");
+    if (legacy === "light" || legacy === "dark") return legacy;
+  } catch {
+    /* storage blocked: fall through to the version default */
+  }
+  return version === "ledger" ? "light" : "dark";
+}
+
 export default function App() {
   const [view, setView] = useState<AppView>("overview");
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -279,14 +307,9 @@ export default function App() {
     "show",
   );
   const [theme, setTheme] = useState<"dark" | "light">(() => {
-    try {
-      const stored = window.localStorage.getItem("pixlist-theme");
-      const initial = stored === "light" ? "light" : "dark";
-      document.documentElement.dataset.theme = initial;
-      return initial;
-    } catch {
-      return "dark";
-    }
+    const initial = brightnessForVersion(initialUiVersion());
+    document.documentElement.dataset.theme = initial;
+    return initial;
   });
 
   const handleToggleTheme = useCallback(() => {
@@ -295,6 +318,11 @@ export default function App() {
       document.documentElement.dataset.theme = next;
       try {
         window.localStorage.setItem("pixlist-theme", next);
+        const version =
+          document.documentElement.dataset.ui === "frost"
+            ? "frost"
+            : "ledger";
+        window.localStorage.setItem(`pixlist-theme-${version}`, next);
       } catch {
         /* session-only fallback */
       }
@@ -306,12 +334,9 @@ export default function App() {
   // script in index.html sets data-ui before first paint; this state mirrors
   // it for React (Dashboard hero) and the topbar toggle. Storage failures
   // fall back to session-only.
-  const [uiVersion, setUiVersion] = useState<"frost" | "ledger">(() => {
-    const rawUi = document.documentElement.dataset.ui;
-    const initial = rawUi === "frost" || rawUi === "v1" ? "frost" : "ledger";
-    document.documentElement.dataset.ui = initial;
-    return initial;
-  });
+  const [uiVersion, setUiVersion] = useState<"frost" | "ledger">(
+    initialUiVersion,
+  );
 
   // Branded loading screen shown briefly whenever the version switches.
   const [themeLoader, setThemeLoader] = useState<{
@@ -330,6 +355,18 @@ export default function App() {
       /* session-only fallback */
     }
     setUiVersion(next);
+    // Switching version also applies that version's default brightness
+    // (remembered per version) and returns to Overview, under the loader.
+    const brightness = brightnessForVersion(next);
+    document.documentElement.dataset.theme = brightness;
+    setTheme(brightness);
+    setView("overview");
+    setMobileOpen(false);
+    if (lenisRef.current) {
+      lenisRef.current.scrollTo(0, { immediate: true });
+    } else {
+      window.scrollTo(0, 0);
+    }
     const reduced = window.matchMedia(
       "(prefers-reduced-motion: reduce)",
     ).matches;

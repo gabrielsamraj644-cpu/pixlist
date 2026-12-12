@@ -202,8 +202,24 @@ html[data-ui] .history-card-actions {
   justify-content: center;
   gap: 8px;
   opacity: 0;
-  animation: theme-loader-in 0.25s ease forwards;
-  transition: opacity 0.25s ease;
+  animation: theme-loader-in 0.3s var(--ease-out-expo) forwards;
+  transition: opacity 0.3s var(--ease-out-expo);
+  will-change: opacity;
+}
+
+.theme-loader .wordmark {
+  animation: theme-loader-rise 0.45s var(--ease-out-expo) backwards;
+}
+
+@keyframes theme-loader-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 .theme-loader.is-leaving {
@@ -243,7 +259,7 @@ html[data-ui] .history-card-actions {
   background: currentColor;
   transform: scaleX(0);
   transform-origin: left center;
-  animation: theme-loader-progress 0.8s linear forwards;
+  animation: theme-loader-progress 0.75s var(--ease-out-expo) forwards;
 }
 
 @keyframes theme-loader-in {
@@ -332,8 +348,9 @@ html[data-ui] .history-card-actions {
 }
 
 html[data-ui="frost"] .wordmark-name {
-  font-family: "Inter", "Segoe UI", system-ui, sans-serif;
-  letter-spacing: -0.02em;
+  font-family: var(--font-brand, "Pacifico", cursive);
+  font-weight: 400;
+  letter-spacing: 0;
   color: #ffffff;
 }
 
@@ -443,7 +460,7 @@ html[data-ui] .history-empty::before {
   background: var(--ink);
   transform: scaleX(0);
   transform-origin: left center;
-  animation: route-progress 0.35s linear forwards;
+  animation: route-progress 0.35s var(--ease-out-expo) forwards;
 }
 
 @keyframes route-fade {
@@ -569,6 +586,16 @@ html[data-ui] .health-bar-fill {
   html[data-ui] .preview-price {
     animation: none !important;
   }
+}
+
+/* Smoother splash: expo-eased progress + fade (transform/opacity only) ----- */
+.intro-bar span {
+  animation-timing-function: var(--ease-out-expo);
+  animation-duration: 0.8s;
+}
+
+.intro-overlay {
+  animation-timing-function: var(--ease-out-expo);
 }
 
 /* Hover lift + press (transform/shadow only) + Frost reveal distance ----- */

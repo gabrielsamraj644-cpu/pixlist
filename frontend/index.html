@@ -19,8 +19,22 @@
             localStorage.getItem("pixlist-ui-version");
         } catch (e) {}
         document.documentElement.dataset.ui = names[ui] || names[stored] || "ledger";
+        var version = document.documentElement.dataset.ui;
+        var bright = null;
+        try {
+          bright =
+            localStorage.getItem("pixlist-theme-" + version) ||
+            localStorage.getItem("pixlist-theme");
+        } catch (e) {}
+        document.documentElement.dataset.theme =
+          bright === "light" || bright === "dark"
+            ? bright
+            : version === "ledger"
+              ? "light"
+              : "dark";
       } catch (e) {
         document.documentElement.dataset.ui = "ledger";
+        document.documentElement.dataset.theme = "light";
       }
     </script>
     <title>Pixlist — Create product listings from photos</title>
