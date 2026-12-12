@@ -25,9 +25,12 @@ export const MOTION = {
   scanSweep: 900,
   /** Price-tag stamp. */
   priceStamp: 500,
-  /** Page-change branded transition (swap the view at routeSwap). */
+  /** Page-change branded transition (swap the view at routeSwap, fade
+   *  out from routeLeave, unmount at routeTotal once fully faded). */
   route: 350,
   routeSwap: 150,
+  routeLeave: 210,
+  routeTotal: 480,
   /** Theme-switch branded loader. */
   themeLoaderLeave: 600,
   themeLoaderTotal: 850,

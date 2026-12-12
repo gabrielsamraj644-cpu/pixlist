@@ -84,10 +84,13 @@ export default function MotionCheck({
   const [fixScore, setFixScore] = useState(70);
   const animatedFixScore = useCountUp(fixScore);
   const [showRoute, setShowRoute] = useState(false);
+  const [routeLeaving, setRouteLeaving] = useState(false);
 
   const replayRoute = () => {
+    setRouteLeaving(false);
     setShowRoute(true);
-    window.setTimeout(() => setShowRoute(false), MOTION.route);
+    window.setTimeout(() => setRouteLeaving(true), MOTION.routeLeave);
+    window.setTimeout(() => setShowRoute(false), MOTION.routeTotal);
   };
 
   return (
@@ -366,7 +369,10 @@ export default function MotionCheck({
       </div>
 
       {showRoute && (
-        <div className="route-transition" aria-hidden="true">
+        <div
+          className={`route-transition${routeLeaving ? " is-leaving" : ""}`}
+          aria-hidden="true"
+        >
           <Wordmark uiVersion={uiVersion} />
           <div className="route-transition-bar">
             <span />

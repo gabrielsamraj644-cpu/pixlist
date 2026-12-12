@@ -299,7 +299,9 @@ export default function App() {
   const uploadStartedAtRef = useRef<number | null>(null);
   const [detectedKey, setDetectedKey] = useState<string | null>(null);
   const [navFading, setNavFading] = useState(false);
-  const [routeAnim, setRouteAnim] = useState(false);
+  const [routeAnim, setRouteAnim] = useState<{ leaving: boolean } | null>(
+    null,
+  );
   const [routeIncoming, setRouteIncoming] = useState(false);
   const routeTimerRefs = useRef<number[]>([]);
   const [detectedFields, setDetectedFields] = useState<string[]>([]);
@@ -900,14 +902,19 @@ export default function App() {
       routeTimerRefs.current.forEach((timer) =>
         window.clearTimeout(timer),
       );
-      setRouteAnim(true);
+      setRouteAnim({ leaving: false });
       routeTimerRefs.current = [
         window.setTimeout(() => {
           swapView();
           setRouteIncoming(true);
           window.setTimeout(() => setRouteIncoming(false), 40);
         }, MOTION.routeSwap),
-        window.setTimeout(() => setRouteAnim(false), MOTION.route),
+        window.setTimeout(() => {
+          setRouteAnim((previous) =>
+            previous ? { ...previous, leaving: true } : previous,
+          );
+        }, MOTION.routeLeave),
+        window.setTimeout(() => setRouteAnim(null), MOTION.routeTotal),
       ];
     },
     [beginNavFade, view],
@@ -1014,7 +1021,12 @@ export default function App() {
         </div>
       )}
       {routeAnim && (
-        <div className="route-transition" aria-hidden="true">
+        <div
+          className={`route-transition${
+            routeAnim.leaving ? " is-leaving" : ""
+          }`}
+          aria-hidden="true"
+        >
           <Wordmark uiVersion={uiVersion} />
           <div className="route-transition-bar">
             <span />

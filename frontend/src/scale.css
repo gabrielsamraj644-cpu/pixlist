@@ -348,9 +348,9 @@ html[data-ui] .history-card-actions {
 }
 
 html[data-ui="frost"] .wordmark-name {
-  font-family: var(--font-brand, "Pacifico", cursive);
-  font-weight: 400;
-  letter-spacing: 0;
+  font-family: "Inter", "Segoe UI", system-ui, sans-serif;
+  font-weight: 700;
+  letter-spacing: -0.02em;
   color: #ffffff;
 }
 
@@ -427,22 +427,36 @@ html[data-ui] .history-empty::before {
   animation: none !important;
 }
 
-/* Route transition (branded, ~500ms, skipped under reduced motion) --------- */
+/* Route transition: fade in (covers) -> swap under opaque -> fade out
+   fully before unmount; skipped under reduced motion by the caller. ------ */
 .route-transition {
   position: fixed;
   inset: 0;
-  z-index: 250;
+  z-index: 400;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 12px;
   background: var(--bg);
-  opacity: 0;
-  animation: route-fade 0.35s ease forwards;
-  transition: none;
+  opacity: 1;
+  animation: route-in 0.12s ease-out backwards;
+  transition: opacity 0.25s var(--ease-out-expo);
   will-change: opacity;
+}
+
+.route-transition.is-leaving {
+  opacity: 0;
   pointer-events: none;
+}
+
+@keyframes route-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 
 .route-transition-bar {
@@ -460,22 +474,7 @@ html[data-ui] .history-empty::before {
   background: var(--ink);
   transform: scaleX(0);
   transform-origin: left center;
-  animation: route-progress 0.35s var(--ease-out-expo) forwards;
-}
-
-@keyframes route-fade {
-  0% {
-    opacity: 0;
-  }
-  43% {
-    opacity: 1;
-  }
-  55% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-  }
+  animation: route-progress 0.45s var(--ease-out-expo) forwards;
 }
 
 @keyframes route-progress {
@@ -644,6 +643,16 @@ html[data-ui] .main-shell .page-content {
 html[data-ui] .main-shell.is-route-incoming .page-content {
   transform: translateX(14px);
   opacity: 0.35;
+}
+
+/* No Frost colours leaking into Ledger nav fades (and vice versa) --------- */
+html[data-ui="ledger"] .main-shell::before {
+  background: var(--bg);
+  background-image: none;
+}
+
+html[data-ui="ledger"] body {
+  background-color: var(--bg);
 }
 
 /* Health row resolved check, drawn as the row exits on fix ----------------- */
