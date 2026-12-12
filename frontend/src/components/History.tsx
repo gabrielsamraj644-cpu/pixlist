@@ -11,6 +11,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
+import { EASE_OUT_EXPO, MOTION } from "../motion";
 import { formatPrice } from "../price";
 import type { SessionListing } from "../types";
 
@@ -119,13 +120,30 @@ export function History({
               <motion.div
                 key={item.id}
                 layout
-                initial={{ opacity: 0, y: 12 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, scale: 0.96 }}
-                transition={{
-                  duration: 0.32,
-                  delay: Math.min(index * 0.06, 0.3),
-                  ease: [0.22, 1, 0.36, 1],
+                initial={{ opacity: 0, y: 12, scale: 0.96 }}
+                animate={{
+                  opacity: 1,
+                  y: 0,
+                  scale: 1,
+                  transition: {
+                    duration: MOTION.entrance / 1000,
+                    delay: Math.min(
+                      index * (MOTION.historyStagger / 1000),
+                      0.42,
+                    ),
+                    ease: EASE_OUT_EXPO,
+                  },
+                }}
+                exit={{
+                  opacity: 0,
+                  scale: 0.96,
+                  height: 0,
+                  paddingTop: 0,
+                  paddingBottom: 0,
+                  transition: {
+                    duration: MOTION.historyExit / 1000,
+                    ease: EASE_OUT_EXPO,
+                  },
                 }}
                 className="history-card"
               >

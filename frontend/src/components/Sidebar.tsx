@@ -4,6 +4,8 @@ import {
   Sparkles,
   X,
 } from "lucide-react";
+import { motion } from "framer-motion";
+import { EASE_OUT_EXPO, MOTION } from "../motion";
 import type { AppView, ConfigResponse } from "../types";
 import { useCountUp } from "../useCountUp";
 import Wordmark from "./Wordmark";
@@ -109,6 +111,17 @@ export function Sidebar({
               }}
               aria-current={active ? "page" : undefined}
             >
+              {active && (
+                <motion.span
+                  layoutId="sidebar-active-indicator"
+                  className="nav-active-indicator"
+                  transition={{
+                    duration: MOTION.navIndicator / 1000,
+                    ease: EASE_OUT_EXPO,
+                  }}
+                  aria-hidden
+                />
+              )}
               <Icon
                 className="nav-icon"
                 size={16}

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { motion } from "framer-motion";
+import { MotionConfig, motion } from "framer-motion";
 import Lenis from "lenis";
 import {
   Check,
@@ -18,6 +18,8 @@ import { Dashboard } from "./components/Dashboard";
 import { History } from "./components/History";
 import { Sidebar } from "./components/Sidebar";
 import Wordmark from "./components/Wordmark";
+import MotionCheck from "./components/MotionCheck";
+import { MOTION } from "./motion";
 import { ToastProvider } from "./components/Toast";
 import {
   BASE_URL,
@@ -270,6 +272,7 @@ export default function App() {
   const [detectedKey, setDetectedKey] = useState<string | null>(null);
   const [navFading, setNavFading] = useState(false);
   const [routeAnim, setRouteAnim] = useState(false);
+  const [routeIncoming, setRouteIncoming] = useState(false);
   const routeTimerRefs = useRef<number[]>([]);
   const [detectedFields, setDetectedFields] = useState<string[]>([]);
   const [introPhase, setIntroPhase] = useState<"show" | "hide" | "gone">(
@@ -343,11 +346,13 @@ export default function App() {
             setThemeLoader((previous) =>
               previous ? { ...previous, leaving: true } : previous,
             ),
-          reduced ? 220 : 600,
+          reduced ? MOTION.themeLoaderLeaveReduced : MOTION.themeLoaderLeave,
         ),
         window.setTimeout(
           () => setThemeLoader(null),
-          reduced ? 450 : 850,
+          reduced
+            ? MOTION.themeLoaderTotalReduced
+            : MOTION.themeLoaderTotal,
         ),
       ];
     });
@@ -575,14 +580,17 @@ export default function App() {
     void whenAssetsReady().then(() => {
       if (cancelled) return;
       const waited = performance.now() - startedAt;
-      const hideDelay = Math.max(0, (reduced ? 50 : 600) - waited);
+      const hideDelay = Math.max(
+        0,
+        (reduced ? 50 : MOTION.splashHide) - waited,
+      );
       hideTimer = window.setTimeout(
         () => setIntroPhase("hide"),
         hideDelay,
       );
       goneTimer = window.setTimeout(
         () => setIntroPhase("gone"),
-        hideDelay + (reduced ? 70 : 300),
+        hideDelay + (reduced ? 70 : MOTION.splashGone - MOTION.splashHide),
       );
     });
     if (reduced)
@@ -857,8 +865,12 @@ export default function App() {
       );
       setRouteAnim(true);
       routeTimerRefs.current = [
-        window.setTimeout(swapView, 190),
-        window.setTimeout(() => setRouteAnim(false), 520),
+        window.setTimeout(() => {
+          swapView();
+          setRouteIncoming(true);
+          window.setTimeout(() => setRouteIncoming(false), 40);
+        }, MOTION.routeSwap),
+        window.setTimeout(() => setRouteAnim(false), MOTION.route),
       ];
     },
     [beginNavFade, view],
@@ -922,7 +934,16 @@ export default function App() {
   const pageDescription = meta.description;
   const breadcrumb = meta.crumb;
 
+  if (window.location.pathname === "/motion-check") {
+    return (
+      <ToastProvider>
+        <MotionCheck uiVersion={uiVersion} />
+      </ToastProvider>
+    );
+  }
+
   return (
+    <MotionConfig reducedMotion="user">
     <ToastProvider>
       {introPhase !== "gone" && (
         <motion.div
@@ -986,7 +1007,9 @@ export default function App() {
 
         <div className="app-body">
           <div
-            className={`main-shell${navFading ? " is-nav-fading" : ""}`}
+            className={`main-shell${navFading ? " is-nav-fading" : ""}${
+              routeIncoming ? " is-route-incoming" : ""
+            }`}
           >
           <header className="topbar">
             <div className="topbar-left">
@@ -1231,7 +1254,8 @@ export default function App() {
 
           <footer className="page-footer">
             <span>
-              <strong>Pixlist</strong> · Product studio
+              <Wordmark uiVersion={uiVersion} variant="inline" /> · Product
+              studio
             </span>
             <span>Prices are AI estimates — review before publishing.</span>
           </footer>
@@ -1239,5 +1263,6 @@ export default function App() {
         </div>
       </div>
     </ToastProvider>
+    </MotionConfig>
   );
 }

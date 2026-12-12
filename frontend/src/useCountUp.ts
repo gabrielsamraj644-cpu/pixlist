@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState } from "react";
+import { MOTION } from "./motion";
 
 /**
- * Display-only number count-up: animates between values over ~450ms with
- * an ease-out curve. Jumps straight to the value under reduced motion.
- * Presentation only — callers keep using the real value for logic.
+ * Display-only number count-up: animates between values over
+ * MOTION.countUp (700ms) with an ease-out curve. Jumps straight to the
+ * value under reduced motion. Presentation only — callers keep using
+ * the real value for logic.
  */
 export function useCountUp(
   value: number,
-  duration = 450,
+  duration = MOTION.countUp,
   initialFrom?: number,
 ): number {
   const [display, setDisplay] = useState(initialFrom ?? value);

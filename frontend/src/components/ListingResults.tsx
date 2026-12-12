@@ -22,6 +22,8 @@ import {
   normalizePriceRange,
   parsePriceNumbers,
 } from "../price";
+import { AnimatePresence, motion } from "framer-motion";
+import { EASE_OUT_EXPO, MOTION } from "../motion";
 import { useCountUp } from "../useCountUp";
 import type { ProductDetails, ProductListing } from "../types";
 import { toast } from "./Toast";
@@ -471,7 +473,7 @@ export function ListingResults({
   // min/max ratio while animating); settles on the formatted price.
   const priceNumbers = parsePriceNumbers(draft.suggestedPrice);
   const priceMax = priceNumbers.length ? Math.max(...priceNumbers) : 0;
-  const animatedPriceMax = useCountUp(priceMax, 600, 0);
+  const animatedPriceMax = useCountUp(priceMax, MOTION.countUp, 0);
   const displayPrice = (() => {
     const formatted = formatPrice(draft.suggestedPrice);
     if (!formatted || priceMax === 0 || animatedPriceMax === priceMax)
@@ -488,9 +490,9 @@ export function ListingResults({
     }
     return `${symbol}${fmt(animatedPriceMax)}${suffix}`;
   })();
-  // Animated score meter: count between values over ~450ms (replays on
-  // every edit-driven change, lands exactly on the true score). Reduced
-  // motion jumps straight to the value.
+  // Animated score meter: count between values over MOTION.countUp
+  // (replays on every edit-driven change, lands exactly on the true
+  // score). Reduced motion jumps straight to the value.
   const [displayScore, setDisplayScore] = useState(0);
   const prevScoreRef = useRef(0);
   useEffect(() => {
@@ -503,7 +505,7 @@ export function ListingResults({
       return;
     }
     const startedAt = performance.now();
-    const duration = 450;
+    const duration = MOTION.countUp;
     // Timer-driven (not rAF) so the count still converges in background or
     // occluded windows where animation frames are paused.
     const interval = window.setInterval(() => {
@@ -857,8 +859,23 @@ export function ListingResults({
         ) : (
           <>
             <ul className="health-list">
+              <AnimatePresence initial={false}>
               {health.issues.slice(0, 3).map((item) => (
-                <li key={item.id} className={`health-item is-${item.status}`}>
+                <motion.li
+                  key={item.id}
+                  layout
+                  initial={{ opacity: 0, x: -12 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{
+                    opacity: 0,
+                    x: 24,
+                    height: 0,
+                    paddingTop: 0,
+                    paddingBottom: 0,
+                  }}
+                  transition={{ duration: 0.32, ease: EASE_OUT_EXPO }}
+                  className={`health-item is-${item.status}`}
+                >
                   {item.status === "fail" ? (
                     <AlertTriangle size={14} strokeWidth={2} aria-hidden />
                   ) : (
@@ -882,8 +899,35 @@ export function ListingResults({
                         Fix this
                       </button>
                     )}
-                </li>
+                  <motion.span
+                    className="health-exit-check"
+                    initial={false}
+                    animate={{ opacity: 0 }}
+                    exit={{ opacity: 1 }}
+                    aria-hidden="true"
+                  >
+                    <svg
+                      width="18"
+                      height="18"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      aria-hidden="true"
+                    >
+                      <motion.path
+                        d="M4 12.5l5 5L20 6.5"
+                        stroke="currentColor"
+                        strokeWidth={2.5}
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        initial={{ pathLength: 0 }}
+                        exit={{ pathLength: 1 }}
+                        transition={{ duration: 0.3, ease: "easeOut" }}
+                      />
+                    </svg>
+                  </motion.span>
+                </motion.li>
               ))}
+              </AnimatePresence>
             </ul>
             <details className="health-all">
               <summary>All {health.checks.length} rules</summary>

@@ -1,0 +1,52 @@
+/**
+ * Central motion tokens — the ONE place to tune timings/easing.
+ * CSS animations in scale.css/workbench.css mirror these values
+ * (--ease-out-expo / --ease-spring vars + matching durations).
+ */
+
+export const EASE_OUT_EXPO = [0.22, 1, 0.36, 1] as const;
+export const EASE_SPRING = [0.3, 1.25, 0.4, 1] as const;
+
+export const MOTION = {
+  /** Card/section entrances: rise + fade, staggered in reading order. */
+  entrance: 450,
+  stagger: 60,
+  /** History cards: enter stagger + delete collapse. */
+  historyStagger: 70,
+  historyExit: 300,
+  /** Hover lift / press states. */
+  hover: 250,
+  press: 200,
+  /** Sidebar active-indicator glide. */
+  navIndicator: 300,
+  /** Number count-ups (scores, prices, draft counts) + health bar fill. */
+  countUp: 700,
+  /** Photo scan-line sweep on generation. */
+  scanSweep: 900,
+  /** Price-tag stamp. */
+  priceStamp: 500,
+  /** Page-change branded transition (swap the view at routeSwap). */
+  route: 350,
+  routeSwap: 150,
+  /** Theme-switch branded loader. */
+  themeLoaderLeave: 600,
+  themeLoaderTotal: 850,
+  themeLoaderLeaveReduced: 220,
+  themeLoaderTotalReduced: 450,
+  /** First-load splash. */
+  splashHide: 600,
+  splashGone: 900,
+  /** Overview hero ambient loop (the only infinite animation). */
+  heroLoop: 6000,
+} as const;
+
+/** Framer Motion transition presets built from the tokens above. */
+export const fadeRise = {
+  duration: MOTION.entrance / 1000,
+  ease: EASE_OUT_EXPO,
+};
+
+export const pressSpring = {
+  duration: MOTION.hover / 1000,
+  ease: EASE_SPRING,
+};
