@@ -1,0 +1,397 @@
+/**
+ * Listing Health Check for Pixlist.
+ *
+ * Scores the editable draft on completeness, specificity, and keyword
+ * coverage, and names the weakest fields with a concrete fix for each.
+ * Pure and deterministic: the same draft always gets the same score, and
+ * the score updates live as the seller edits, so improvement is measured
+ * rather than claimed.
+ */
+
+import type { ProductDetails, ProductListing } from "./types";
+
+export type HealthStatus = "pass" | "warn" | "fail";
+
+export interface HealthCheckItem {
+  id: string;
+  label: string;
+  status: HealthStatus;
+  /** What was found in the draft. */
+  detail: string;
+  /** How to fix it. Only present for warn/fail items. */
+  suggestion?: string;
+}
+
+export interface HealthReport {
+  /** 0-100. Starts at 100; each fail costs 12 points, each warn costs 5. */
+  score: number;
+  grade: "Excellent" | "Good" | "Fair" | "Needs work";
+  checks: HealthCheckItem[];
+  /** Non-passing checks, failures first, in checklist order within a tier. */
+  issues: HealthCheckItem[];
+}
+
+/** Vague marketing filler the generation prompt also forbids. */
+const HYPE_PHRASES = [
+  "premium quality",
+  "must-have",
+  "must have",
+  "elevate your",
+  "look no further",
+  "unleash",
+  "stunning",
+  "best in the market",
+  "top quality",
+  "game changer",
+  "game-changer",
+  "unbeatable",
+  "perfect for anyone",
+] as const;
+
+/** Condition claims are only grounded when the seller stated a condition. */
+const CONDITION_PHRASES = [
+  "like new",
+  "excellent condition",
+  "mint condition",
+  "perfect condition",
+  "brand new",
+  "pristine condition",
+] as const;
+
+const FAIL_COST = 12;
+const WARN_COST = 5;
+
+function clean(value: string): string {
+  return value.trim();
+}
+
+function keywordList(keywords: string): string[] {
+  return keywords
+    .split(",")
+    .map((keyword) => keyword.trim())
+    .filter(Boolean);
+}
+
+function duplicateCount(values: string[]): number {
+  const seen = new Set<string>();
+  let duplicates = 0;
+  for (const value of values) {
+    const key = value.toLowerCase();
+    if (seen.has(key)) duplicates += 1;
+    else seen.add(key);
+  }
+  return duplicates;
+}
+
+function phraseHits(text: string, phrases: readonly string[]): string[] {
+  return phrases.filter((phrase) => text.includes(phrase));
+}
+
+/**
+ * Evaluate a listing draft. `details` is the optional seller-provided
+ * product details; when a condition was provided, condition wording in the
+ * copy counts as grounded instead of invented.
+ */
+export function evaluateListingHealth(
+  listing: ProductListing,
+  details?: ProductDetails,
+): HealthReport {
+  const checks: HealthCheckItem[] = [];
+  const add = (item: HealthCheckItem) => checks.push(item);
+
+  const title = clean(listing.productName);
+  const shortDesc = clean(listing.shortDescription);
+  const detailedDesc = clean(listing.detailedDescription);
+  const category = clean(listing.category);
+  const features = listing.keyFeatures.map(clean).filter(Boolean);
+  const keywords = keywordList(listing.keywords);
+  const price = clean(listing.suggestedPrice);
+  const priceNote = clean(listing.suggestedPriceNote);
+
+  // --- Title -------------------------------------------------------------
+  if (!title) {
+    add({
+      id: "title-present",
+      label: "Title",
+      status: "fail",
+      detail: "The title is empty.",
+      suggestion: "Write a specific title: what it is, plus brand, model, or size when known.",
+    });
+  } else if (title.length < 20) {
+    add({
+      id: "title-present",
+      label: "Title",
+      status: "warn",
+      detail: `Only ${title.length} characters — quite short for search.`,
+      suggestion: "Add a known brand, model, size, or key trait if you have one. Never guess.",
+    });
+  } else if (title.length > 140) {
+    add({
+      id: "title-present",
+      label: "Title",
+      status: "warn",
+      detail: `${title.length} characters — some marketplaces truncate titles around 140.`,
+      suggestion: "Lead with the most important words and trim the rest.",
+    });
+  } else {
+    add({
+      id: "title-present",
+      label: "Title",
+      status: "pass",
+      detail: `${title.length} characters.`,
+    });
+  }
+
+  // --- Short description ---------------------------------------------------
+  if (!shortDesc) {
+    add({
+      id: "short-description",
+      label: "Short description",
+      status: "fail",
+      detail: "No short description for search results.",
+      suggestion: "Write one or two sentences saying what it is and who it is for.",
+    });
+  } else if (shortDesc.length < 40) {
+    add({
+      id: "short-description",
+      label: "Short description",
+      status: "warn",
+      detail: `Only ${shortDesc.length} characters — thin for a search snippet.`,
+      suggestion: "Add one concrete, visible fact: material, size, or standout trait.",
+    });
+  } else {
+    add({
+      id: "short-description",
+      label: "Short description",
+      status: "pass",
+      detail: `${shortDesc.length} characters.`,
+    });
+  }
+
+  // --- Detailed description ------------------------------------------------
+  if (!detailedDesc) {
+    add({
+      id: "detailed-description",
+      label: "Full description",
+      status: "fail",
+      detail: "The main description is empty.",
+      suggestion: "Describe what is included and any visible traits a buyer would check.",
+    });
+  } else if (detailedDesc.length < 120) {
+    add({
+      id: "detailed-description",
+      label: "Full description",
+      status: "warn",
+      detail: `Only ${detailedDesc.length} characters — buyers get little to go on.`,
+      suggestion: "Expand with visible details only: finish, fit, compartments, what's in the box.",
+    });
+  } else {
+    add({
+      id: "detailed-description",
+      label: "Full description",
+      status: "pass",
+      detail: `${detailedDesc.length} characters.`,
+    });
+  }
+
+  // --- Category -------------------------------------------------------------
+  if (!category) {
+    add({
+      id: "category",
+      label: "Category",
+      status: "fail",
+      detail: "No category set.",
+      suggestion: "Pick the broad category buyers browse in, e.g. Clothing or Electronics.",
+    });
+  } else {
+    add({
+      id: "category",
+      label: "Category",
+      status: "pass",
+      detail: category,
+    });
+  }
+
+  // --- Key features ---------------------------------------------------------
+  const featureDuplicates = duplicateCount(features);
+  if (features.length === 0) {
+    add({
+      id: "features-count",
+      label: "Key features",
+      status: "fail",
+      detail: "No key features listed.",
+      suggestion: "Add 3–6 concrete, visible features buyers compare on.",
+    });
+  } else if (features.length < 3) {
+    add({
+      id: "features-count",
+      label: "Key features",
+      status: "warn",
+      detail: `Only ${features.length} feature${features.length === 1 ? "" : "s"} — most buyers compare at least three.`,
+      suggestion: "Add more visible facts: material, size, pockets, compatibility.",
+    });
+  } else if (features.length > 6) {
+    add({
+      id: "features-count",
+      label: "Key features",
+      status: "warn",
+      detail: `${features.length} features — a long list dilutes the strongest points.`,
+      suggestion: "Trim to the six strongest, most concrete features.",
+    });
+  } else {
+    add({
+      id: "features-count",
+      label: "Key features",
+      status: "pass",
+      detail: `${features.length} features, within the ideal 3–6 range.`,
+    });
+  }
+
+  add({
+    id: "features-duplicate",
+    label: "Duplicate features",
+    status: featureDuplicates > 0 ? "warn" : "pass",
+    detail:
+      featureDuplicates > 0
+        ? `${featureDuplicates} repeated feature${featureDuplicates === 1 ? "" : "s"}.`
+        : "No repeated features.",
+    ...(featureDuplicates > 0
+      ? { suggestion: "Remove or merge duplicates so every bullet adds new information." }
+      : {}),
+  });
+
+  // --- Keywords -------------------------------------------------------------
+  const keywordDuplicates = duplicateCount(keywords);
+  if (keywords.length === 0) {
+    add({
+      id: "keywords-count",
+      label: "Keywords & tags",
+      status: "fail",
+      detail: "No keywords — search engines have nothing extra to match on.",
+      suggestion: "Add 5–10 search terms buyers would type: synonyms, occasions, sizes.",
+    });
+  } else if (keywords.length < 5) {
+    add({
+      id: "keywords-count",
+      label: "Keywords & tags",
+      status: "warn",
+      detail: `Only ${keywords.length} keyword${keywords.length === 1 ? "" : "s"} — aim for 5–10.`,
+      suggestion: "Add terms for who it's for and where it's used, not just what it is.",
+    });
+  } else if (keywords.length > 10) {
+    add({
+      id: "keywords-count",
+      label: "Keywords & tags",
+      status: "warn",
+      detail: `${keywords.length} keywords — past ~10 it reads as stuffing and adds little.`,
+      suggestion: "Keep the 5–10 terms a real buyer would search first.",
+    });
+  } else {
+    add({
+      id: "keywords-count",
+      label: "Keywords & tags",
+      status: "pass",
+      detail: `${keywords.length} keywords, within the ideal 5–10 range.`,
+    });
+  }
+
+  add({
+    id: "keywords-duplicate",
+    label: "Duplicate keywords",
+    status: keywordDuplicates > 0 ? "warn" : "pass",
+    detail:
+      keywordDuplicates > 0
+        ? `${keywordDuplicates} repeated keyword${keywordDuplicates === 1 ? "" : "s"}.`
+        : "No repeated keywords.",
+    ...(keywordDuplicates > 0
+      ? { suggestion: "Replace repeats with synonyms buyers might actually type." }
+      : {}),
+  });
+
+  // --- Pricing ----------------------------------------------------------------
+  add({
+    id: "price-present",
+    label: "Price",
+    status: price ? "pass" : "fail",
+    detail: price ? price : "No price estimate yet.",
+    ...(!price
+      ? { suggestion: "Regenerate, or enter your own price — the note explains it is an estimate." }
+      : {}),
+  });
+
+  add({
+    id: "price-note",
+    label: "Pricing note",
+    status: priceNote ? "pass" : "warn",
+    detail: priceNote
+      ? "Estimate is labelled with its limits."
+      : "No pricing note — the estimate reads as firmer than it is.",
+    ...(!priceNote
+      ? { suggestion: "Note that it is an AI estimate and which facts are still unknown." }
+      : {}),
+  });
+
+  // --- Specificity: hype and ungrounded condition claims -----------------------
+  const copy = [title, shortDesc, detailedDesc, ...features]
+    .join(" ")
+    .toLowerCase();
+  const hypeHits = phraseHits(copy, HYPE_PHRASES);
+  add({
+    id: "hype-phrases",
+    label: "Specificity",
+    status: hypeHits.length > 0 ? "warn" : "pass",
+    detail:
+      hypeHits.length > 0
+        ? `Vague filler found: ${hypeHits.map((phrase) => `"${phrase}"`).join(", ")}.`
+        : "No vague marketing filler detected.",
+    ...(hypeHits.length > 0
+      ? { suggestion: "Replace filler with a concrete visible fact buyers can verify." }
+      : {}),
+  });
+
+  const conditionProvided = Boolean(details?.condition?.trim());
+  const conditionHits = conditionProvided
+    ? []
+    : phraseHits(copy, CONDITION_PHRASES);
+  add({
+    id: "condition-claims",
+    label: "Condition claims",
+    status: conditionHits.length > 0 ? "warn" : "pass",
+    detail:
+      conditionHits.length > 0
+        ? `Condition wording ("${conditionHits.join('", "')}") with no condition provided.`
+        : "No ungrounded condition claims.",
+    ...(conditionHits.length > 0
+      ? {
+          suggestion:
+            "Only state condition you know. Add it under product details, or remove the claim.",
+        }
+      : {}),
+  });
+
+  // --- Score --------------------------------------------------------------------
+  let score = 100;
+  for (const check of checks) {
+    if (check.status === "fail") score -= FAIL_COST;
+    else if (check.status === "warn") score -= WARN_COST;
+  }
+  score = Math.max(0, Math.min(100, score));
+
+  const grade: HealthReport["grade"] =
+    score >= 90
+      ? "Excellent"
+      : score >= 75
+        ? "Good"
+        : score >= 55
+          ? "Fair"
+          : "Needs work";
+
+  const issues = checks
+    .filter((check) => check.status !== "pass")
+    .sort(
+      (a, b) =>
+        (a.status === "fail" ? 0 : 1) - (b.status === "fail" ? 0 : 1),
+    );
+
+  return { score, grade, checks, issues };
+}

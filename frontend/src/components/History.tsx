@@ -1,0 +1,163 @@
+import {
+  ArrowRight,
+  Camera,
+  Download,
+  History as HistoryIcon,
+  Image as ImageIcon,
+  Plus,
+  SlidersHorizontal,
+  Sparkles,
+} from "lucide-react";
+import type { SessionListing } from "../types";
+
+interface HistoryProps {
+  history: SessionListing[];
+  onOpenListing: (item: SessionListing) => void;
+  onStartListing: () => void;
+}
+
+function timeLabel(timestamp: number): string {
+  return new Date(timestamp).toLocaleString(undefined, {
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+function tagCount(keywords: string): number {
+  return keywords
+    .split(",")
+    .map((keyword) => keyword.trim())
+    .filter(Boolean).length;
+}
+
+export function History({
+  history,
+  onOpenListing,
+  onStartListing,
+}: HistoryProps) {
+  return (
+    <div className="history-view">
+      <div className="history-toolbar">
+        <div className="history-toolbar-copy">
+          <span className="history-count">
+            <HistoryIcon size={13} strokeWidth={1.9} aria-hidden />
+            {history.length} {history.length === 1 ? "draft" : "drafts"} in this
+            session
+          </span>
+          <span className="history-note">
+            Session only — reloading the page clears them.
+          </span>
+        </div>
+        <button
+          type="button"
+          className="btn btn-secondary btn-sm"
+          onClick={onStartListing}
+        >
+          <Plus size={12} strokeWidth={2.2} aria-hidden />
+          New listing
+        </button>
+      </div>
+
+      {history.length === 0 ? (
+        <section className="panel history-empty" aria-labelledby="history-empty-title">
+          <span className="history-empty-icon" aria-hidden>
+            <ImageIcon size={22} strokeWidth={1.5} />
+          </span>
+          <h2 className="history-empty-title" id="history-empty-title">
+            No drafts to revisit yet
+          </h2>
+          <p className="history-empty-text">
+            Generate your first listing and it will appear here, ready to
+            reopen, refine and export again. Published listings are not tracked.
+          </p>
+          <div className="history-empty-steps" aria-label="How drafts work">
+            <span className="history-empty-step">
+              <span className="history-empty-step-icon" aria-hidden>
+                <Camera size={12} strokeWidth={1.9} />
+              </span>
+              Upload a product photo
+            </span>
+            <span className="history-empty-step">
+              <span className="history-empty-step-icon" aria-hidden>
+                <SlidersHorizontal size={12} strokeWidth={1.9} />
+              </span>
+              Generate and refine the draft
+            </span>
+            <span className="history-empty-step">
+              <span className="history-empty-step-icon" aria-hidden>
+                <Download size={12} strokeWidth={1.9} />
+              </span>
+              Export, or reopen it here
+            </span>
+          </div>
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={onStartListing}
+          >
+            <Sparkles size={13} strokeWidth={2} aria-hidden />
+            Create a listing
+          </button>
+        </section>
+      ) : (
+        <div className="history-grid">
+          {history.map((item) => {
+            const tags = tagCount(item.listing.keywords);
+            return (
+              <button
+                key={item.id}
+                type="button"
+                className="history-card"
+                onClick={() => onOpenListing(item)}
+                aria-label={`Open draft ${item.listing.productName || "Untitled product"}`}
+              >
+                <span className="history-thumb">
+                  {item.imageSrcs[0] ? (
+                    <img src={item.imageSrcs[0]} alt="" />
+                  ) : (
+                    <span className="history-thumb-empty" aria-hidden>
+                      <ImageIcon size={20} strokeWidth={1.5} />
+                    </span>
+                  )}
+                  <span className="history-thumb-chip">Unpublished draft</span>
+                </span>
+
+                <span className="history-card-body">
+                  <span className="history-card-cat">
+                    {item.listing.category || "Uncategorised"}
+                  </span>
+                  <span className="history-card-title">
+                    {item.listing.productName || "Untitled product"}
+                  </span>
+                  <span className="history-card-meta">
+                    {timeLabel(item.generatedAt)} · {tags}{" "}
+                    {tags === 1 ? "tag" : "tags"}
+                  </span>
+                </span>
+
+                <span className="history-card-foot">
+                  <span className="history-card-price-block">
+                    <span className="history-card-price">
+                      {item.listing.suggestedPrice || "No price"}
+                    </span>
+                    <span className="history-card-price-label">
+                      {item.listing.suggestedPrice
+                        ? "AI estimate"
+                        : "No estimate"}
+                    </span>
+                  </span>
+                  <span className="history-card-open">
+                    Open draft
+                    <ArrowRight size={12} strokeWidth={2.2} aria-hidden />
+                  </span>
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}

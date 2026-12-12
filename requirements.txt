@@ -1,0 +1,14 @@
+# Python dependencies for Pixlist
+#
+# Legacy Streamlit frontend (kept for reference / fallback):
+#   streamlit>=1.32.0
+#
+# New FastAPI backend:
+#   The backend lives in backend/ and has its own requirements-backend.txt.
+#   Install with: pip install -r backend/requirements.txt
+#
+# Shared AI + image deps (used by both the legacy Streamlit app and the new
+# FastAPI backend via gemini_client.py and utils.py):
+google-genai>=1.0.0
+Pillow>=10.0.0
+python-dotenv>=1.0.0

@@ -1,0 +1,44 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual environments
+venv/
+env/
+.venv/
+
+# Environment files - NEVER commit your API keys
+.env
+.env.local
+.env.*.local
+.env.txt
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Streamlit
+.streamlit/
+
+# Local development deps symlink (not part of the project)
+/tmp/
+/tmp/smartlisting-deps/
+
+# Logs
+*.log
+
+# Node / Vite
+node_modules/
+dist/
+.vite/
+*.tsbuildinfo
+
+# Local rollback checkpoint (not part of the project)
+frontend/_checkpoint_pre_redesign/

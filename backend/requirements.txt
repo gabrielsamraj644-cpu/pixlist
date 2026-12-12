@@ -1,0 +1,21 @@
+# Backend dependencies for Pixlist (FastAPI)
+#
+# Install into a virtual environment:
+#   python -m venv .venv
+#   .venv/bin/pip install -r requirements.txt
+#
+# Then run the backend:
+#   .venv/bin/uvicorn app.main:app --reload --port 8000
+#
+# The backend reuses the existing gemini_client.py and utils.py from the
+# project root, so it needs the same Python dependencies as the Streamlit app
+# for the Gemini + Pillow integration.
+
+fastapi>=0.110.0
+uvicorn[standard]>=0.29.0
+python-multipart>=0.0.9
+
+# Reused from the main project (Gemini + image handling)
+google-genai>=1.0.0
+Pillow>=10.0.0
+python-dotenv>=1.0.0

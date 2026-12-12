@@ -1,0 +1,453 @@
+import {
+  ArrowRight,
+  ArrowUpRight,
+  Camera,
+  Cpu,
+  Download,
+  Image as ImageIcon,
+  Package,
+  RefreshCw,
+  Server,
+  SlidersHorizontal,
+  Sparkles,
+  Upload,
+} from "lucide-react";
+import { BASE_URL } from "../api";
+import type { ConfigResponse, SessionListing } from "../types";
+
+interface DashboardProps {
+  config: ConfigResponse | null;
+  configLoading: boolean;
+  configError: string | null;
+  backendOnline: boolean | null;
+  history: SessionListing[];
+  onStartListing: () => void;
+  onOpenListing: (item: SessionListing) => void;
+  onViewHistory: () => void;
+  onRetryConfig: () => void;
+}
+
+function hostOf(url: string): string {
+  try {
+    return new URL(url).host;
+  } catch {
+    return url;
+  }
+}
+
+function timeLabel(timestamp: number): string {
+  return new Date(timestamp).toLocaleTimeString(undefined, {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+export function Dashboard({
+  config,
+  configLoading,
+  configError,
+  backendOnline,
+  history,
+  onStartListing,
+  onOpenListing,
+  onViewHistory,
+  onRetryConfig,
+}: DashboardProps) {
+  const backendValue =
+    backendOnline === null
+      ? "Checking"
+      : backendOnline
+        ? "Online"
+        : "Offline";
+
+  const backendTone =
+    backendOnline === true
+      ? "is-online"
+      : backendOnline === false
+        ? "is-offline"
+        : "";
+
+  const geminiValue = config
+    ? config.geminiConfigured
+      ? "Ready"
+      : "Needs key"
+    : configLoading
+      ? "Checking"
+      : "Unknown";
+
+  const geminiTone = config?.geminiConfigured
+    ? "is-online"
+    : config
+      ? "is-warn"
+      : "";
+
+  const maxMb = config?.maxUploadSizeMb ?? 10;
+  const formats = (
+    config?.allowedExtensions?.length
+      ? config.allowedExtensions
+      : [".jpg", ".jpeg", ".png"]
+  )
+    .map((extension) => extension.replace(/^\./, "").toUpperCase())
+    .filter((extension, index, list) => list.indexOf(extension) === index)
+    .join(" · ");
+
+  return (
+    <div>
+      <section className="hero">
+        <div className="hero-main">
+          <div className="hero-eyebrow">
+            <Sparkles size={11} strokeWidth={2} aria-hidden />
+            <span className="brand-word">Pixlist</span> · Product studio
+          </div>
+          <h2 className="hero-title">
+            Turn a product photo into a listing worth buying.
+          </h2>
+          <p className="hero-text">
+            Upload one clear photo. Gemini drafts the title, description,
+            features, tags and a price estimate. You refine the details and
+            export a listing ready for any marketplace.
+          </p>
+          <div className="hero-actions">
+            <button
+              type="button"
+              className="btn btn-primary btn-lg"
+              onClick={onStartListing}
+            >
+              Create a listing
+              <ArrowRight size={13} strokeWidth={2.2} aria-hidden />
+            </button>
+          </div>
+        </div>
+
+        <aside className="hero-aside" aria-hidden>
+          <div className="hero-aside-top">
+            <span className="hero-aside-kicker">A complete first draft</span>
+            <span className="hero-aside-badge">Editable</span>
+          </div>
+          <div className="hero-aside-list">
+            <div className="hero-aside-item">
+              <span className="hero-aside-num">1</span>Title
+            </div>
+            <div className="hero-aside-item">
+              <span className="hero-aside-num">2</span>Description
+            </div>
+            <div className="hero-aside-item">
+              <span className="hero-aside-num">3</span>Features
+            </div>
+            <div className="hero-aside-item">
+              <span className="hero-aside-num">4</span>Tags
+            </div>
+            <div className="hero-aside-item">
+              <span className="hero-aside-num">5</span>Price estimate
+            </div>
+          </div>
+          <div className="hero-aside-foot">
+            <span className="hero-aside-foot-dot" />
+            Refine every field before export
+          </div>
+        </aside>
+      </section>
+
+      <div className="overview-strip" aria-label="Workspace status">
+        <div className="overview-strip-item">
+          <span
+            className={`overview-dot ${backendTone}`}
+            aria-hidden
+          />
+          <span className="overview-strip-label">Backend</span>
+          <span className={`overview-strip-value ${backendTone}`}>
+            {backendValue}
+          </span>
+        </div>
+        <div className="overview-strip-item">
+          <span
+            className={`overview-dot ${geminiTone}`}
+            aria-hidden
+          />
+          <span className="overview-strip-label">Gemini</span>
+          <span className={`overview-strip-value ${geminiTone}`}>
+            {geminiValue}
+          </span>
+        </div>
+        <div className="overview-strip-item overview-strip-item-wide">
+          <Upload size={12} strokeWidth={1.9} aria-hidden />
+          <span className="overview-strip-label">Uploads</span>
+          <span className="overview-strip-value">
+            {maxMb} MB · {formats}
+          </span>
+        </div>
+        <div className="overview-strip-item">
+          <span className="overview-dot" aria-hidden />
+          <span className="overview-strip-label">Session drafts</span>
+          <span className="overview-strip-value">{history.length}</span>
+        </div>
+      </div>
+
+      {config && !config.geminiConfigured && (
+        <div className="alert alert-warning dashboard-alert" role="status">
+          <Sparkles
+            className="alert-icon"
+            size={14}
+            strokeWidth={2}
+            aria-hidden
+          />
+          <div className="alert-body">
+            <div className="alert-title">
+              Gemini is not configured on this backend
+            </div>
+            <p>
+              Add GEMINI_API_KEY to the backend .env file and restart FastAPI.
+              Upload, preview and editing work now; generation needs the key.
+            </p>
+          </div>
+        </div>
+      )}
+
+      {configError && (
+        <div className="alert alert-warning dashboard-alert" role="status">
+          <RefreshCw
+            className="alert-icon"
+            size={14}
+            strokeWidth={2}
+            aria-hidden
+          />
+          <div className="alert-body">
+            <div className="alert-title">
+              Could not read backend configuration
+            </div>
+            <p>{configError}</p>
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm alert-action"
+              onClick={onRetryConfig}
+            >
+              <RefreshCw size={11} strokeWidth={2} />
+              Retry
+            </button>
+          </div>
+        </div>
+      )}
+
+      <div className="dash-grid">
+        <section className="panel" aria-labelledby="recent-title">
+          <div className="panel-head">
+            <div className="panel-title" id="recent-title">
+              <span className="panel-title-icon" aria-hidden>
+                <Package size={14} strokeWidth={1.9} />
+              </span>
+              Recent listings
+              <span className="panel-title-sub">this session</span>
+            </div>
+            <div className="panel-head-side">
+              <span className="chip">{history.length}</span>
+              {history.length > 0 && (
+                <button
+                  type="button"
+                  className="link-btn"
+                  onClick={onViewHistory}
+                >
+                  View all
+                  <ArrowUpRight size={11} strokeWidth={2} aria-hidden />
+                </button>
+              )}
+            </div>
+          </div>
+
+          {history.length === 0 ? (
+            <div className="overview-empty">
+              <span className="overview-empty-icon" aria-hidden>
+                <ImageIcon size={22} strokeWidth={1.5} />
+              </span>
+              <h3 className="overview-empty-title">
+                Your first listing starts with a photo
+              </h3>
+              <p className="overview-empty-text">
+                Upload one clear product shot. Pixlist drafts the title,
+                description, features, tags and an AI price estimate — then you
+                refine and export.
+              </p>
+              <div className="overview-empty-steps" aria-label="How it works">
+                <span className="overview-empty-step">
+                  <span className="overview-empty-step-icon" aria-hidden>
+                    <Camera size={12} strokeWidth={1.9} />
+                  </span>
+                  <span>
+                    <strong>Upload</strong> one clear photo
+                  </span>
+                </span>
+                <span className="overview-empty-step">
+                  <span className="overview-empty-step-icon" aria-hidden>
+                    <SlidersHorizontal size={12} strokeWidth={1.9} />
+                  </span>
+                  <span>
+                    <strong>Add</strong> what the photo can't show
+                  </span>
+                </span>
+                <span className="overview-empty-step">
+                  <span className="overview-empty-step-icon" aria-hidden>
+                    <Download size={12} strokeWidth={1.9} />
+                  </span>
+                  <span>
+                    <strong>Refine</strong> and export
+                  </span>
+                </span>
+              </div>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={onStartListing}
+              >
+                <Sparkles size={13} strokeWidth={2} aria-hidden />
+                Create your first listing
+              </button>
+              <span className="overview-empty-foot">
+                Drafts are kept for this browser session.
+              </span>
+            </div>
+          ) : (
+            <div className="recent-list">
+              {history.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  className="recent-row"
+                  onClick={() => onOpenListing(item)}
+                  aria-label={`Open listing ${item.listing.productName || "Untitled product"}`}
+                >
+                  {item.imageSrcs[0] ? (
+                    <img className="recent-thumb" src={item.imageSrcs[0]} alt="" />
+                  ) : (
+                    <span className="recent-thumb recent-thumb-empty">
+                      <ImageIcon size={15} strokeWidth={1.6} aria-hidden />
+                    </span>
+                  )}
+                  <span className="recent-copy">
+                    <span className="recent-name">
+                      {item.listing.productName || "Untitled product"}
+                    </span>
+                    <span className="recent-meta">
+                      <span className="recent-status">Draft</span>
+                      <span className="recent-meta-sep" aria-hidden>
+                        ·
+                      </span>
+                      {item.listing.category || "Uncategorised"} ·{" "}
+                      {timeLabel(item.generatedAt)}
+                    </span>
+                  </span>
+                  <span className="recent-right">
+                    <span className="recent-price-block">
+                      <span className="recent-price">
+                        {item.listing.suggestedPrice || "No price"}
+                      </span>
+                      <span className="recent-price-label">
+                        {item.listing.suggestedPrice
+                          ? "AI estimate"
+                          : "No estimate"}
+                      </span>
+                    </span>
+                    <ArrowUpRight
+                      className="recent-arrow"
+                      size={14}
+                      strokeWidth={1.9}
+                      aria-hidden
+                    />
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+        </section>
+
+        <div className="dash-stack">
+          <section className="panel" aria-labelledby="readiness-title">
+            <div className="panel-head">
+              <div className="panel-title" id="readiness-title">
+                <span className="panel-title-icon" aria-hidden>
+                  <Server size={14} strokeWidth={1.9} />
+                </span>
+                Studio readiness
+              </div>
+              <span className={`chip ${backendTone ? "chip-accent" : ""}`}>
+                {backendValue}
+              </span>
+            </div>
+
+            <div className="readiness-grid">
+              <div className="readiness-cell">
+                <span className="readiness-cell-label">
+                  <Server size={11} strokeWidth={1.9} aria-hidden />
+                  Backend
+                </span>
+                <span
+                  className={`readiness-cell-value ${
+                    backendOnline === true
+                      ? "is-good"
+                      : backendOnline === false
+                        ? "is-bad"
+                        : ""
+                  }`}
+                  title={BASE_URL}
+                >
+                  {backendValue}
+                </span>
+              </div>
+              <div className="readiness-cell">
+                <span className="readiness-cell-label">
+                  <Sparkles size={11} strokeWidth={1.9} aria-hidden />
+                  Gemini
+                </span>
+                <span
+                  className={`readiness-cell-value ${
+                    config?.geminiConfigured
+                      ? "is-good"
+                      : config
+                        ? "is-warn"
+                        : ""
+                  }`}
+                >
+                  {geminiValue}
+                </span>
+              </div>
+              <div className="readiness-cell">
+                <span className="readiness-cell-label">
+                  <Cpu size={11} strokeWidth={1.9} aria-hidden />
+                  Model
+                </span>
+                <span className="readiness-cell-value is-model">
+                  {config?.geminiModel ?? "—"}
+                </span>
+              </div>
+              <div className="readiness-cell">
+                <span className="readiness-cell-label">
+                  <Upload size={11} strokeWidth={1.9} aria-hidden />
+                  Uploads
+                </span>
+                <span className="readiness-cell-value">
+                  {maxMb} MB · {formats}
+                </span>
+              </div>
+            </div>
+
+            <div className="readiness-session">
+              <span className="readiness-session-dot" aria-hidden />
+              Drafts stay in this browser session — nothing is uploaded to a
+              database.
+            </div>
+
+            <div className="readiness-foot">
+              <span>{hostOf(BASE_URL)}</span>
+              <button
+                type="button"
+                className="link-btn"
+                onClick={onRetryConfig}
+              >
+                <RefreshCw size={10} strokeWidth={2} aria-hidden />
+                Recheck
+              </button>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+  );
+}
