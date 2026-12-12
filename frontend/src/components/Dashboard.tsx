@@ -14,6 +14,8 @@ import {
   Upload,
 } from "lucide-react";
 import { BASE_URL } from "../api";
+import { formatPrice } from "../price";
+import HeroScene from "./HeroScene";
 import type { ConfigResponse, SessionListing } from "../types";
 
 interface DashboardProps {
@@ -110,8 +112,9 @@ export function Dashboard({
     .join(" · ");
 
   return (
-    <div>
-      <section className="hero">
+    <div className="dashboard-view">
+      <section className="hero hero-landing">
+        <HeroScene />
         <div className="hero-main">
           <div className="hero-eyebrow">
             <Sparkles size={11} strokeWidth={2} aria-hidden />
@@ -195,6 +198,46 @@ export function Dashboard({
           ))}
         </div>
       </div>
+
+      <section className="landing-steps" aria-label="How Pixlist works">
+        <article className="landing-step" data-reveal="true">
+          <span className="landing-step-num">01</span>
+          <h3>Upload one photo</h3>
+          <p>
+            Drop up to five photos of your item. Pixlist detects what it is
+            and opens the right detail fields for you.
+          </p>
+          <div className="landing-step-tags">
+            <span>Multi-photo</span>
+            <span>Auto-detect</span>
+          </div>
+        </article>
+        <article className="landing-step" data-reveal="true">
+          <span className="landing-step-num">02</span>
+          <h3>AI writes the listing</h3>
+          <p>
+            Gemini vision drafts the title, descriptions, features, keywords
+            and a price range — grounded in the photo plus what you confirm.
+          </p>
+          <div className="landing-step-tags">
+            <span>Grounded</span>
+            <span>No invented specs</span>
+          </div>
+        </article>
+        <article className="landing-step" data-reveal="true">
+          <span className="landing-step-num">03</span>
+          <h3>Score, fix, autofill</h3>
+          <p>
+            The Health Check scores every field with one-click fixes, then
+            send the draft straight into OLX or Facebook autofill and review
+            before you submit.
+          </p>
+          <div className="landing-step-tags">
+            <span>100-pt Health Check</span>
+            <span>OLX + Facebook autofill</span>
+          </div>
+        </article>
+      </section>
 
       <div
         className="overview-strip"
@@ -394,7 +437,7 @@ export function Dashboard({
                   <span className="recent-right">
                     <span className="recent-price-block">
                       <span className="recent-price">
-                        {item.listing.suggestedPrice || "No price"}
+                        {formatPrice(item.listing.suggestedPrice) || "No price"}
                       </span>
                       <span className="recent-price-label">
                         {item.listing.suggestedPrice

@@ -4073,15 +4073,17 @@ textarea.input { resize: vertical; min-height: 80px; }
   position: fixed;
   inset: 0;
   z-index: 4000;
-  background: var(--bg);
+  background: linear-gradient(180deg, #050d1d, #0a1e3c 60%, #14508f);
   display: flex;
   align-items: center;
   justify-content: center;
 }
 .intro-word {
-  font-family: var(--font-brand);
-  font-size: 46px;
-  color: var(--ink);
+  font-family: var(--font-ui);
+  font-size: 34px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: #ffffff;
   text-align: center;
   animation: pixlist-float 1.6s ease-in-out infinite;
 }
@@ -4115,6 +4117,14 @@ textarea.input { resize: vertical; min-height: 80px; }
 
 .preview-media img {
   transition: transform 0.25s ease-out;
+}
+.health-sub {
+  display: block;
+  margin-top: 2px;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.45;
+  color: var(--ink-3);
 }
 .health-fix-btn {
   margin-left: auto;
@@ -4169,6 +4179,661 @@ textarea.input { resize: vertical; min-height: 80px; }
 }
 .currency-select {
   width: 130px;
+}
+
+/* Shared icy theme: Overview palette extended to studio + history.
+   Static gradient + frosted glass only — no canvas on these pages. */
+:root {
+  --ice-deep: #081630;
+  --ice-navy: #0d2c55;
+  --ice-blue: #2f6bff;
+  --ice-soft: #8fb8ec;
+  --ice-pale: #e8f1fc;
+  --glass-bg: rgba(255, 255, 255, 0.72);
+  --glass-border: rgba(148, 184, 230, 0.45);
+  --shadow-glass: 0 12px 32px -18px rgba(13, 44, 85, 0.28);
+  --page-gradient: linear-gradient(180deg, #eaf2fb 0%, #f5f9ff 45%, #ffffff 100%);
+}
+body {
+  background: var(--page-gradient);
+}
+.sidebar {
+  background: rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(16px) saturate(1.2);
+  -webkit-backdrop-filter: blur(16px) saturate(1.2);
+  border-right-color: var(--glass-border);
+}
+.topbar {
+  background: rgba(255, 255, 255, 0.66);
+  border-bottom-color: var(--glass-border);
+}
+.studio-surface,
+.panel,
+.editor-card,
+.preview-card,
+.history-card,
+.health-panel {
+  background: var(--glass-bg);
+  backdrop-filter: blur(12px) saturate(1.15);
+  -webkit-backdrop-filter: blur(12px) saturate(1.15);
+  border-color: var(--glass-border);
+  box-shadow: var(--shadow-glass);
+}
+
+/* Route-change fade/slide (restarts when a hidden view becomes visible) */
+@keyframes pixlist-page-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+.dashboard-view,
+.studio-surface,
+.history-view {
+  animation: pixlist-page-in 0.28s ease both;
+}
+.studio-stage {
+  animation: pixlist-fade-up 0.4s ease both;
+}
+
+/* Focus glow (keeps the strong outline, adds a soft halo) */
+.btn:focus-visible,
+.history-card-main:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px var(--accent-soft);
+}
+.input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.history-card:active {
+  transform: scale(0.995);
+}
+
+/* Generate button loading shimmer (generation only, nothing runs idle) */
+@keyframes pixlist-shimmer {
+  to { transform: translateX(120%); }
+}
+.btn.is-generating {
+  position: relative;
+  overflow: hidden;
+}
+.btn.is-generating::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    110deg,
+    transparent 30%,
+    rgba(255, 255, 255, 0.38) 50%,
+    transparent 70%
+  );
+  transform: translateX(-120%);
+  animation: pixlist-shimmer 1.15s ease-in-out infinite;
+  pointer-events: none;
+}
+
+/* Icy landing hero (Overview only; scoped so the workspace stays calm) */
+.hero.hero-landing {
+  position: relative;
+  isolation: isolate;
+  min-height: 520px;
+  background: linear-gradient(180deg, #050d1d 0%, #0a1e3c 52%, #0e2f5c 100%);
+}
+.hero-landing .hero-main,
+.hero-landing .hero-aside {
+  position: relative;
+  z-index: 1;
+}
+.hero-landing .hero-aside {
+  background: rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(14px) saturate(1.25);
+  -webkit-backdrop-filter: blur(14px) saturate(1.25);
+  border-color: rgba(255, 255, 255, 0.22);
+}
+.hero-scene {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: linear-gradient(180deg, #050d1d, #0a1e3c 55%, #14508f 135%);
+}
+.hero-scene-gradient {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(60% 50% at 50% 85%, rgba(96, 165, 250, 0.28), transparent 70%);
+}
+.hero-scene-glow {
+  position: absolute;
+  left: -10%;
+  right: -10%;
+  bottom: -35%;
+  height: 65%;
+  background: radial-gradient(50% 60% at 50% 60%, rgba(125, 190, 255, 0.35), transparent 70%);
+  filter: blur(12px);
+  animation: pixlist-glow 7s ease-in-out infinite alternate;
+}
+@keyframes pixlist-glow {
+  from { opacity: 0.7; transform: scale(1); }
+  to { opacity: 1; transform: scale(1.06); }
+}
+.hero-scene-canvas {
+  position: absolute;
+  inset: 0;
+}
+.landing-steps {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+  margin: 22px 0 24px;
+  padding: 34px;
+  border-radius: 28px;
+  color: #eaf3ff;
+  background: linear-gradient(160deg, #081630, #0e2c55 70%, #123a66);
+}
+.landing-step {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 20px;
+  padding: 22px;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+.landing-step-num {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  color: #7fb2e8;
+}
+.landing-step h3 {
+  margin: 10px 0 8px;
+  font-size: 19px;
+  color: #fff;
+}
+.landing-step p {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.65;
+  color: rgba(234, 243, 255, 0.78);
+}
+.landing-step-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+.landing-step-tags span {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: #cfe6ff;
+  background: rgba(255, 255, 255, 0.06);
+}
+.landing-steps [data-reveal]:nth-child(2) { transition-delay: 0.08s; }
+.landing-steps [data-reveal]:nth-child(3) { transition-delay: 0.16s; }
+@media (max-width: 900px) {
+  .landing-steps { grid-template-columns: 1fr; }
+}
+@media (max-width: 760px) {
+  .hero.hero-landing { min-height: 0; }
+}
+
+/* Shared icy shell theme: navy-to-light frame on every page (Overview hero
+   itself unchanged), frosted sidebar/topbar, compact crystal banners. */
+body {
+  background: linear-gradient(180deg, #0a1e3c 0%, #123a66 20%, #dcebfb 58%, #f5f9ff 100%);
+}
+.sidebar {
+  background: linear-gradient(180deg, #081630 0%, #0d2c55 55%, #dcebfb 170%);
+  border-right-color: rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(16px) saturate(1.2);
+  -webkit-backdrop-filter: blur(16px) saturate(1.2);
+}
+.sidebar .brand-name { color: #fff; }
+.sidebar .brand-sub { color: rgba(255, 255, 255, 0.62); }
+.sidebar .nav-label { color: rgba(255, 255, 255, 0.5); }
+.sidebar .nav-item { color: rgba(234, 243, 255, 0.82); }
+.sidebar .nav-item:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
+.sidebar .nav-item.is-active { background: #fff; color: var(--ice-deep); }
+.sidebar .nav-item.is-active .nav-icon { color: var(--ice-deep); }
+.sidebar .nav-count { background: rgba(255, 255, 255, 0.12); color: #eaf3ff; }
+.sidebar .nav-item.is-active .nav-count { background: rgba(13, 44, 85, 0.12); color: var(--ice-deep); }
+.sidebar-status { background: rgba(255, 255, 255, 0.08); border-color: rgba(255, 255, 255, 0.16); }
+.sidebar-status, .sidebar-status * { color: #eaf3ff; }
+.sidebar-footer { border-top-color: rgba(255, 255, 255, 0.14); color: rgba(255, 255, 255, 0.55); }
+.brand-mark { box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.18); }
+.topbar {
+  background: linear-gradient(180deg, #081630, #0d2c55);
+  border-bottom-color: rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(16px) saturate(1.2);
+  -webkit-backdrop-filter: blur(16px) saturate(1.2);
+}
+.topbar .breadcrumb { color: rgba(255, 255, 255, 0.55); }
+.topbar .breadcrumb-current { color: #fff; }
+.topbar .page-title { color: #fff; }
+.topbar .page-desc { color: rgba(234, 243, 255, 0.72); }
+.topbar .status-pill { background: rgba(255, 255, 255, 0.1); border-color: rgba(255, 255, 255, 0.2); color: #eaf3ff; }
+.topbar .status-pill.is-online { color: #7ee2b8; }
+.topbar .status-pill.is-offline { color: #ff9d94; }
+.topbar .btn-secondary { background: rgba(255, 255, 255, 0.1); border-color: rgba(255, 255, 255, 0.22); color: #fff; }
+.topbar .btn-secondary:hover:not(:disabled) { background: rgba(255, 255, 255, 0.18); }
+.topbar .icon-btn { color: #eaf3ff; }
+
+.page-banner {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
+  min-height: 172px;
+  margin-bottom: 22px;
+  padding: 26px 32px;
+  border-radius: 28px;
+  color: #eaf3ff;
+  background: linear-gradient(160deg, #050d1d, #0a1e3c 55%, #14508f);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 18px 44px -20px rgba(8, 22, 48, 0.55);
+}
+.page-banner::after {
+  content: "";
+  position: absolute;
+  right: -8%;
+  bottom: -45%;
+  width: 55%;
+  height: 120%;
+  background: radial-gradient(closest-side, rgba(125, 190, 255, 0.35), transparent 70%);
+  filter: blur(6px);
+  pointer-events: none;
+}
+.page-banner-copy {
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+}
+.page-banner-copy h2 {
+  margin: 0;
+  font-size: clamp(24px, 3vw, 34px);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: #fff;
+}
+.page-banner-copy p {
+  margin: 8px 0 0;
+  max-width: 52ch;
+  font-size: 14px;
+  line-height: 1.55;
+  color: rgba(234, 243, 255, 0.74);
+}
+.page-banner-right {
+  position: relative;
+  z-index: 1;
+}
+.banner-count {
+  display: inline-flex;
+  align-items: center;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: #eaf3ff;
+  font-size: 12.5px;
+  font-weight: 700;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+.page-banner-crystals {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.crystal {
+  position: absolute;
+  animation: pixlist-float-lg 7s ease-in-out infinite;
+}
+.crystal svg { display: block; width: 100%; height: 100%; }
+.crystal-1 { width: 110px; height: 110px; right: 16%; top: 10%; opacity: 0.75; }
+.crystal-2 { width: 64px; height: 64px; right: 5%; top: 52%; opacity: 0.55; animation-duration: 9s; animation-delay: -2s; }
+.crystal-3 { width: 42px; height: 42px; right: 30%; top: 64%; opacity: 0.45; animation-duration: 8s; animation-delay: -4s; }
+.crystal-4 { width: 28px; height: 28px; right: 11%; top: 16%; opacity: 0.6; animation-duration: 6s; animation-delay: -1s; }
+@media (max-width: 760px) {
+  .page-banner { min-height: 150px; padding: 22px 20px; }
+  .crystal-3 { display: none; }
+}
+
+/* Route transitions stay quick on studio/history (Overview untouched) */
+.studio-surface,
+.history-view {
+  animation-duration: 0.28s;
+}
+
+/* Studio/History motion pass: stronger entrances + gentle idle drift.
+   Overview untouched (scoped to studio/history surfaces only). */
+@keyframes pixlist-page-in-lg {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: none; }
+}
+.studio-surface,
+.history-view {
+  animation-name: pixlist-page-in-lg;
+  animation-duration: 0.45s;
+}
+.studio-surface {
+  animation:
+    pixlist-page-in-lg 0.45s ease both,
+    pixlist-ice-breathe 6s ease-in-out infinite alternate;
+}
+@keyframes pixlist-ice-breathe {
+  from { box-shadow: var(--shadow-glass); }
+  to { box-shadow: 0 18px 44px -18px rgba(47, 107, 255, 0.38); }
+}
+.studio-surface .studio-stage:nth-child(2) {
+  animation-delay: 0.08s;
+}
+.history-view .history-card {
+  animation: pixlist-fade-up 0.55s ease both;
+}
+.history-view .history-card:nth-child(2) { animation-delay: 0.06s; }
+.history-view .history-card:nth-child(3) { animation-delay: 0.12s; }
+.history-view .history-card:nth-child(4) { animation-delay: 0.18s; }
+.history-view .history-card:nth-child(5) { animation-delay: 0.24s; }
+.history-view .history-card:nth-child(6) { animation-delay: 0.3s; }
+
+/* Faceted polyhedra + starfield for the compact banners (Overview-like,
+   CSS/SVG only — no canvas on these pages) */
+.page-banner-crystals {
+  background-image:
+    radial-gradient(circle at 12% 22%, rgba(255, 255, 255, 0.9) 1px, transparent 1.8px),
+    radial-gradient(circle at 28% 68%, rgba(255, 255, 255, 0.7) 1px, transparent 1.6px),
+    radial-gradient(circle at 44% 14%, rgba(255, 255, 255, 0.8) 1.2px, transparent 2px),
+    radial-gradient(circle at 58% 80%, rgba(255, 255, 255, 0.6) 1px, transparent 1.6px),
+    radial-gradient(circle at 71% 30%, rgba(255, 255, 255, 0.85) 1.2px, transparent 2px),
+    radial-gradient(circle at 84% 62%, rgba(255, 255, 255, 0.7) 1px, transparent 1.6px),
+    radial-gradient(circle at 92% 18%, rgba(255, 255, 255, 0.9) 1.3px, transparent 2.2px),
+    radial-gradient(circle at 36% 44%, rgba(191, 227, 255, 0.7) 1px, transparent 1.6px),
+    radial-gradient(circle at 64% 52%, rgba(191, 227, 255, 0.6) 1px, transparent 1.6px),
+    radial-gradient(circle at 8% 84%, rgba(255, 255, 255, 0.65) 1px, transparent 1.6px);
+  background-size: 100% 100%;
+  animation: pixlist-twinkle 5s ease-in-out infinite alternate;
+}
+@keyframes pixlist-twinkle {
+  from { opacity: 0.55; }
+  to { opacity: 1; }
+}
+@keyframes pixlist-crystal-drift {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50% { transform: translateY(-10px) rotate(2deg); }
+}
+@keyframes pixlist-crystal-drift-rev {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50% { transform: translateY(-7px) rotate(-2.5deg); }
+}
+.crystal-1 {
+  width: 190px;
+  height: 190px;
+  right: 10%;
+  top: 50%;
+  bottom: auto;
+  margin-top: -108px;
+  opacity: 0.95;
+  animation: pixlist-crystal-drift 9s ease-in-out infinite;
+}
+.crystal-2 {
+  width: 112px;
+  height: 112px;
+  right: 27%;
+  top: 6%;
+  bottom: auto;
+  opacity: 0.8;
+  animation: pixlist-crystal-drift-rev 11s ease-in-out infinite;
+}
+.crystal-3 {
+  width: 66px;
+  height: 66px;
+  right: 4%;
+  bottom: 8%;
+  top: auto;
+  opacity: 0.7;
+  animation: pixlist-crystal-drift 8s ease-in-out infinite;
+  animation-delay: -3s;
+}
+@media (max-width: 760px) {
+  .crystal-1 { width: 120px; height: 120px; margin-top: -68px; right: 6%; }
+  .crystal-2 { display: none; }
+}
+
+/* Banner crystals clear of the workflow pill + off-screen pause */
+.crystal-1 {
+  width: 168px;
+  height: 168px;
+  right: 34%;
+  margin-top: -84px;
+}
+.crystal-2 {
+  width: 88px;
+  height: 88px;
+  right: 5%;
+  top: -26px;
+  bottom: auto;
+}
+.crystal-3 {
+  width: 56px;
+  height: 56px;
+  right: 29%;
+  bottom: -14px;
+  top: auto;
+}
+.page-banner.is-paused .crystal,
+.page-banner.is-paused .page-banner-crystals {
+  animation-play-state: paused;
+}
+.page-banner-copy h1 {
+  margin: 0;
+  font-size: clamp(24px, 3vw, 34px);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: #fff;
+}
+@media (max-width: 760px) {
+  .crystal-1 { width: 112px; height: 112px; margin-top: -56px; right: 4%; }
+  .crystal-2 { width: 64px; height: 64px; right: 2%; top: -14px; }
+}
+
+/* Light theme (dark navy shell remains the default) */
+html[data-theme="light"] body {
+  background: linear-gradient(180deg, #dcebfb, #f5f9ff 55%, #ffffff);
+}
+html[data-theme="light"] .sidebar {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.92), rgba(232, 242, 252, 0.88));
+  border-right-color: var(--glass-border);
+}
+html[data-theme="light"] .sidebar .brand-name { color: var(--ink); }
+html[data-theme="light"] .sidebar .brand-sub { color: var(--ink-3); }
+html[data-theme="light"] .sidebar .nav-label { color: var(--ink-4); }
+html[data-theme="light"] .sidebar .nav-item { color: var(--ink-2); }
+html[data-theme="light"] .sidebar .nav-item:hover { background: var(--surface-soft); color: var(--ink); }
+html[data-theme="light"] .sidebar .nav-item.is-active { background: var(--ice-deep); color: #fff; }
+html[data-theme="light"] .sidebar .nav-item.is-active .nav-icon { color: #fff; }
+html[data-theme="light"] .sidebar .nav-count { background: var(--surface-soft); color: var(--ink-2); }
+html[data-theme="light"] .sidebar .nav-item.is-active .nav-count { background: rgba(255, 255, 255, 0.16); color: #fff; }
+html[data-theme="light"] .sidebar-status { background: var(--surface); border-color: var(--line); }
+html[data-theme="light"] .sidebar-status,
+html[data-theme="light"] .sidebar-status * { color: var(--ink-2); }
+html[data-theme="light"] .sidebar-footer { border-top-color: var(--line-soft); color: var(--ink-4); }
+html[data-theme="light"] .brand-mark { box-shadow: none; }
+html[data-theme="light"] .topbar {
+  background: rgba(255, 255, 255, 0.94);
+  border-bottom-color: var(--glass-border);
+}
+html[data-theme="light"] .topbar .breadcrumb { color: var(--ink-4); }
+html[data-theme="light"] .topbar .breadcrumb-current { color: var(--ink-2); }
+html[data-theme="light"] .topbar .page-title { color: var(--ink); }
+html[data-theme="light"] .topbar .page-desc { color: var(--ink-3); }
+html[data-theme="light"] .topbar .status-pill { background: var(--surface); border-color: var(--line); color: var(--ink-2); }
+html[data-theme="light"] .topbar .status-pill.is-online { color: #0a7a4d; }
+html[data-theme="light"] .topbar .status-pill.is-offline { color: #c0392f; }
+html[data-theme="light"] .topbar .btn-secondary { background: var(--surface); border-color: var(--line); color: var(--ink); }
+html[data-theme="light"] .topbar .btn-secondary:hover:not(:disabled) { background: var(--surface-soft); }
+html[data-theme="light"] .topbar .icon-btn { color: var(--ink-2); }
+
+/* Brand wordmark: clean sans (replaces script font), brighter sub-line */
+.brand-name,
+.brand-word {
+  font-family: var(--font-ui);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.brand-name {
+  font-size: 20px;
+  line-height: 1.2;
+}
+.brand-mark img {
+  filter: drop-shadow(0 4px 12px rgba(96, 165, 250, 0.35));
+}
+.sidebar .brand-sub {
+  color: rgba(255, 255, 255, 0.78);
+  font-size: 12px;
+}
+html[data-theme="light"] .sidebar .brand-sub {
+  color: var(--ink-3);
+}
+.intro-brand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+.intro-icon {
+  width: 72px;
+  height: 72px;
+  filter: drop-shadow(0 10px 28px rgba(96, 165, 250, 0.45));
+  animation: pixlist-float 1.6s ease-in-out infinite;
+}
+.topbar .icon-btn {
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+html[data-theme="light"] .topbar .icon-btn {
+  background: var(--surface-soft);
+  border-color: var(--line);
+}
+.history-note {
+  color: #52627a;
+}
+
+/* Page-switch backdrop: navy layer fades in behind the incoming page so
+   route changes never flash the pale page background. */
+.main-shell {
+  position: relative;
+}
+.main-shell::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  background: linear-gradient(180deg, #050d1d, #0a1e3c 55%, #0e2f5c);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.3s ease;
+}
+.main-shell.is-nav-fading::before {
+  opacity: 1;
+}
+.page-content {
+  position: relative;
+  z-index: 1;
+}
+
+/* Visible idle life for studio/history (entrances finish fast, so these
+   gentle continuous cues show the pages are alive without distracting) */
+@keyframes pixlist-float-lg {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-9px); }
+}
+.studio-surface .dropzone-icon {
+  animation: pixlist-float-lg 2.6s ease-in-out infinite;
+}
+.history-empty-icon {
+  animation: pixlist-float-lg 3.2s ease-in-out infinite;
+}
+@keyframes pixlist-ice-breathe {
+  from { box-shadow: var(--shadow-glass); }
+  to { box-shadow: 0 20px 52px -16px rgba(47, 107, 255, 0.5); }
+}
+.studio-surface {
+  position: relative;
+}
+.studio-surface::before,
+.history-empty::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    115deg,
+    transparent 38%,
+    rgba(125, 190, 255, 0.16) 50%,
+    transparent 62%
+  );
+  background-size: 230% 100%;
+  animation: pixlist-sheen 8s ease-in-out infinite alternate;
+  pointer-events: none;
+}
+.studio-surface > *,
+.history-empty > * {
+  position: relative;
+  z-index: 1;
+}
+.history-empty {
+  position: relative;
+  overflow: hidden;
+}
+@keyframes pixlist-sheen {
+  from { background-position: 120% 0; }
+  to { background-position: -20% 0; }
+}
+
+/* Faceted crystal cluster (banner-local overrides of the earlier sizes) */
+.crystal-1 {
+  width: 150px;
+  height: 170px;
+  right: 9%;
+  top: auto;
+  bottom: -42px;
+  opacity: 0.9;
+}
+.crystal-2 {
+  width: 84px;
+  height: 96px;
+  right: 22%;
+  top: auto;
+  bottom: -8px;
+  opacity: 0.65;
+}
+.crystal-3 {
+  width: 54px;
+  height: 62px;
+  right: 3%;
+  top: 12px;
+  bottom: auto;
+  opacity: 0.5;
+}
+.crystal-4 {
+  width: 26px;
+  height: 26px;
+  right: 24%;
+  top: 16%;
+  opacity: 0.85;
+}
+.crystal-5 {
+  width: 18px;
+  height: 18px;
+  right: 6%;
+  top: 58%;
+  opacity: 0.6;
+  animation-duration: 8s;
 }
 .upload-thumb-main img,
 .preview-thumb img {

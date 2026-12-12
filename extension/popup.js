@@ -3,6 +3,29 @@ var draftInfo = document.getElementById("draftInfo");
 var statusEl = document.getElementById("status");
 var fillBtn = document.getElementById("fillBtn");
 
+// Display-only cleanup for drafts captured before price normalisation:
+// collapse multi-number strings to the min–max range with the ₹/INR form.
+function displayPrice(text) {
+  var raw = (text || "").trim();
+  if (!raw) return "";
+  var nums = (raw.match(/\d[\d,]*(?:\.\d+)?/g) || [])
+    .map(function (m) { return parseFloat(m.replace(/,/g, "")); })
+    .filter(function (n) { return !isNaN(n) && n > 0; });
+  if (!nums.length) return raw;
+  function fmt(v) {
+    var r = Math.round(v * 100) / 100;
+    return r.toLocaleString("en-IN", { maximumFractionDigits: r % 1 ? 2 : 0 });
+  }
+  if (/₹|\binr\b|\brs\.?\b/i.test(raw)) {
+    return nums.length === 1
+      ? "₹" + fmt(nums[0]) + " INR"
+      : "₹" + fmt(Math.min.apply(null, nums)) + " – ₹" + fmt(Math.max.apply(null, nums)) + " INR";
+  }
+  return nums.length === 1
+    ? fmt(nums[0])
+    : fmt(Math.min.apply(null, nums)) + " – " + fmt(Math.max.apply(null, nums));
+}
+
 function setStatus(text) {
   statusEl.textContent = text;
 }
@@ -20,7 +43,7 @@ async function refresh() {
     draftInfo.innerHTML =
       "<strong></strong><span></span><br><span></span>";
     draftInfo.querySelector("strong").textContent = L.productName || "Untitled product";
-    draftInfo.querySelectorAll("span")[0].textContent = L.suggestedPrice || "";
+    draftInfo.querySelectorAll("span")[0].textContent = displayPrice(L.suggestedPrice);
     draftInfo.querySelectorAll("span")[1].textContent =
       String((draft.photos || []).length) + " photo(s) attached";
   } catch (e) {

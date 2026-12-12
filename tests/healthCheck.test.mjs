@@ -90,5 +90,46 @@ check("same wording warns without seller condition", ungrounded.checks.find((c) 
 const stuffed = { ...good, keywords: "a,b,c,d,e,f,g,h,i,j,k" };
 check("11 keywords warns (stuffing)", evaluateListingHealth(stuffed).checks.find((c) => c.id === "keywords-count")?.status === "warn");
 
+const laptopNoSpecs = {
+  productName: "Dell G7 Gaming Laptop",
+  shortDescription: "Dell gaming laptop with red backlit keyboard and large display.",
+  detailedDescription:
+    "A Dell gaming laptop in fair condition with a red backlit keyboard, large touchpad and a clear bright screen that powers on cleanly.",
+  category: "Electronics",
+  keyFeatures: ["Red backlit keyboard", "Large touchpad", "Dell logo bezel"],
+  keywords: "dell laptop, gaming laptop, red backlit, backlit keyboard, dell g7, used laptop",
+  suggestedPrice: "₹45,000 - ₹55,000 INR",
+  suggestedPriceNote: "AI estimate based on the photos provided.",
+};
+const rNoSpecs = evaluateListingHealth(laptopNoSpecs, { condition: "Fair" });
+check("laptop without specs: -3 each (88)", rNoSpecs.score === 88, `score=${rNoSpecs.score} issues=${rNoSpecs.issues.map((i) => i.id).join(",")}`);
+check("laptop: spec suggestions show +3", rNoSpecs.issues.some((i) => i.id === "spec-ram" && i.suggestion === "Add RAM: +3") && rNoSpecs.issues.some((i) => i.id === "spec-storage" && i.suggestion === "Add Storage: +3"));
+const rWithSpecs = evaluateListingHealth(laptopNoSpecs, {
+  condition: "Fair",
+  processor: "Intel i7-10750H",
+  ram: "16 GB",
+  storage: "512 GB SSD",
+  gpu: "RTX 2070",
+});
+check("laptop with specs in details: back to 100", rWithSpecs.score === 100, `score=${rWithSpecs.score} issues=${rWithSpecs.issues.map((i) => i.id).join(",")}`);
+check("laptop G7 in title: model-name passes", rWithSpecs.checks.find((c) => c.id === "model-name")?.status === "pass");
+
+// Generic form (no model anywhere) -> -3 with the exact suggestion.
+const genericLaptop = {
+  ...laptopNoSpecs,
+  productName: "Dell gaming laptop with red backlit keyboard",
+  keywords: "dell laptop, gaming laptop, red backlit, backlit keyboard, used laptop, gaming",
+};
+const allSpecs = { condition: "Fair", processor: "Intel i7-10750H", ram: "16 GB", storage: "512 GB SSD", gpu: "RTX 2070" };
+const rGeneric = evaluateListingHealth(genericLaptop, allSpecs);
+check("generic laptop: model-name warns -3 (97)", rGeneric.score === 97 && rGeneric.issues.some((i) => i.id === "model-name" && i.suggestion === "Add model name: +3"), `score=${rGeneric.score} issues=${rGeneric.issues.map((i) => i.id).join(",")}`);
+const rGenericModel = evaluateListingHealth(genericLaptop, { ...allSpecs, model: "G7 15" });
+check("seller-provided model: model-name passes", rGenericModel.checks.find((c) => c.id === "model-name")?.status === "pass");
+
+// Mangled triple price: not a clean range, and Health shows it normalised.
+const rMangled = evaluateListingHealth({ ...good, suggestedPrice: "₹35,000 - 43,750 INR - ₹55,000 INR" }, { condition: "Like new" });
+check("mangled price: price-range warns", rMangled.checks.find((c) => c.id === "price-range")?.status === "warn");
+check("mangled price: health detail normalised", rMangled.checks.find((c) => c.id === "price-present")?.detail === "₹35,000 – ₹55,000 INR", rMangled.checks.find((c) => c.id === "price-present")?.detail);
+
 console.log(failures === 0 ? "ALL PASS" : `${failures} FAILURE(S)`);
 process.exit(failures === 0 ? 0 : 1);

@@ -12,6 +12,7 @@
  */
 
 import { buildDetailsText } from "./details";
+import { formatPrice } from "./price";
 import type {
   ConfigResponse,
   GenerateResponse,
@@ -168,7 +169,9 @@ function normaliseListing(raw: unknown): ProductListing {
     category: toText(source.category),
     keyFeatures: toTextList(source.keyFeatures ?? source.key_features),
     keywords: toKeywords(source.keywords),
-    suggestedPrice: toText(source.suggestedPrice ?? source.suggested_price),
+    suggestedPrice: formatPrice(
+      toText(source.suggestedPrice ?? source.suggested_price),
+    ),
     suggestedPriceNote: toText(
       source.suggestedPriceNote ?? source.suggested_price_note,
     ),

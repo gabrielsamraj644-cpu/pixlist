@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { detailStatus, estimateBasis } from "../details";
 import { evaluateListingHealth } from "../healthCheck";
+import { formatPrice, normalizePriceRange } from "../price";
 import type { ProductDetails, ProductListing } from "../types";
 import { toast } from "./Toast";
 
@@ -63,6 +64,7 @@ function buildPlatformExportText(
   features: string[],
 ): string {
   const lines: string[] = [];
+  const priceText = formatPrice(listing.suggestedPrice);
   const title = listing.productName.trim() || "Untitled product";
   const body = [listing.shortDescription.trim(), listing.detailedDescription.trim()]
     .filter(Boolean)
@@ -70,9 +72,9 @@ function buildPlatformExportText(
 
   if (platform === "ebay") {
     lines.push(title, "");
-    if (listing.suggestedPrice.trim()) {
+    if (priceText) {
       lines.push(
-        `Price: ${listing.suggestedPrice.trim()} (AI estimate — confirm before publishing)`,
+        `Price: ${priceText} (AI estimate — confirm before publishing)`,
       );
     }
     if (listing.category.trim()) lines.push(`Category: ${listing.category.trim()}`);
@@ -94,8 +96,8 @@ function buildPlatformExportText(
     if (tags.length) lines.push("", tags.join(" "));
   } else if (platform === "facebook") {
     lines.push(title, "");
-    if (listing.suggestedPrice.trim()) {
-      lines.push(`Price: ${listing.suggestedPrice.trim()} (AI estimate)`);
+    if (priceText) {
+      lines.push(`Price: ${priceText} (AI estimate)`);
     }
     if (listing.category.trim()) lines.push(`Category: ${listing.category.trim()}`);
     if (body) lines.push("", body);
@@ -109,9 +111,9 @@ function buildPlatformExportText(
   } else {
     // OLX: classifieds style — title first, price prominent, specs as bullets.
     lines.push(title, "");
-    if (listing.suggestedPrice.trim()) {
+    if (priceText) {
       lines.push(
-        `Price: ${listing.suggestedPrice.trim()} (AI estimate — negotiable, seller to confirm)`,
+        `Price: ${priceText} (AI estimate — negotiable, seller to confirm)`,
       );
     }
     if (listing.category.trim()) lines.push(`Category: ${listing.category.trim()}`);
@@ -175,7 +177,9 @@ function buildExportText(
     lines.push("");
   }
   if (listing.suggestedPrice) {
-    lines.push(`Suggested Price (AI estimate): ${listing.suggestedPrice}`);
+    lines.push(
+      `Suggested Price (AI estimate): ${formatPrice(listing.suggestedPrice)}`,
+    );
     lines.push("");
   }
   if (listing.suggestedPriceNote) {
@@ -271,6 +275,7 @@ export function ListingResults({
 }: ListingResultsProps) {
   const [draft, setDraft] = useState<ProductListing>(() => ({
     ...listing,
+    suggestedPrice: formatPrice(listing.suggestedPrice),
     keyFeatures: [...listing.keyFeatures],
   }));
   const [tagInput, setTagInput] = useState("");
@@ -278,7 +283,6 @@ export function ListingResults({
   const [exportPlatform, setExportPlatform] =
     useState<ExportPlatform>("generic");
   const [extensionReady, setExtensionReady] = useState(false);
-  const [tilt, setTilt] = useState({ x: 0, y: 0 });
 
   useEffect(() => {
     // The extension bridge answers a postMessage ping (no DOM writes or
@@ -429,7 +433,11 @@ export function ListingResults({
   const basisInfo = useMemo(() => estimateBasis(basis), [basis]);
 
   const originalDraft = useMemo<ProductListing>(
-    () => ({ ...listing, keyFeatures: [...listing.keyFeatures] }),
+    () => ({
+      ...listing,
+      suggestedPrice: formatPrice(listing.suggestedPrice),
+      keyFeatures: [...listing.keyFeatures],
+    }),
     [listing],
   );
   const isEdited = useMemo(
@@ -450,6 +458,36 @@ export function ListingResults({
     () => evaluateListingHealth(draft, details),
     [draft, details],
   );
+  // Animated score meter: count between values over ~450ms (replays on
+  // every edit-driven change, lands exactly on the true score). Reduced
+  // motion jumps straight to the value.
+  const [displayScore, setDisplayScore] = useState(0);
+  const prevScoreRef = useRef(0);
+  useEffect(() => {
+    const from = prevScoreRef.current;
+    const to = health.score;
+    if (from === to) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setDisplayScore(to);
+      prevScoreRef.current = to;
+      return;
+    }
+    const startedAt = performance.now();
+    const duration = 450;
+    // Timer-driven (not rAF) so the count still converges in background or
+    // occluded windows where animation frames are paused.
+    const interval = window.setInterval(() => {
+      const p = Math.min(1, (performance.now() - startedAt) / duration);
+      const eased = 1 - Math.pow(1 - p, 3);
+      setDisplayScore(Math.round(from + (to - from) * eased));
+      if (p >= 1) {
+        window.clearInterval(interval);
+        prevScoreRef.current = to;
+      }
+    }, 16);
+    return () => window.clearInterval(interval);
+  }, [health.score]);
+
   const healthTone =
     health.score >= 75 ? "good" : health.score >= 55 ? "warn" : "bad";
 
@@ -491,7 +529,7 @@ export function ListingResults({
           type: "PIXLIST_SEND_LISTING",
           platform: exportPlatform === "generic" ? "olx" : exportPlatform,
           detectedKey: detectedKey || "",
-          listing: draft,
+          listing: { ...draft, suggestedPrice: formatPrice(draft.suggestedPrice) },
           brand: details?.brand?.trim() || "",
           photos,
         },
@@ -629,23 +667,11 @@ export function ListingResults({
           break;
         }
         case "price-range": {
-          const match = draft.suggestedPrice.match(/\d[\d,]*(?:\.\d+)?/);
-          if (match) {
-            const n = parseFloat(match[0].replace(/,/g, ""));
-            if (n > 0) {
-              const prefix =
-                draft.suggestedPrice.match(/^[^\d]*/)?.[0].trim() ?? "";
-              const suffix = draft.suggestedPrice
-                .slice(draft.suggestedPrice.indexOf(match[0]) + match[0].length)
-                .trim();
-              const fmt = (v: number) =>
-                Math.round(v).toLocaleString("en-IN");
-              update(
-                "suggestedPrice",
-                `${prefix ? `${prefix} ` : ""}${fmt(n)} - ${fmt(n * 1.25)}${suffix ? ` ${suffix}` : ""}`,
-              );
-            }
-          }
+          // Replace the whole value with ONE clean range (e.g.
+          // "₹35,000 – ₹43,750 INR") — never splice into the old string.
+          const next = normalizePriceRange(draft.suggestedPrice);
+          if (next && next !== draft.suggestedPrice)
+            update("suggestedPrice", next);
           break;
         }
         case "price-note": {
@@ -756,16 +782,23 @@ export function ListingResults({
 
       <div className="health-panel" aria-label="Listing health check">
         <div className="health-head">
-          <span className="health-title">
-            <Gauge size={14} strokeWidth={2} aria-hidden />
-            Listing Health Check
-          </span>
+          <div className="health-title-wrap">
+            <span className="health-title">
+              <Gauge size={14} strokeWidth={2} aria-hidden />
+              Listing Health Check
+            </span>
+            <span className="health-sub">
+              Scores this draft's completeness and copy quality — seller
+              details you haven't provided don't lower it (see Pricing basis
+              below for what's still missing).
+            </span>
+          </div>
           <span className="health-score-wrap">
             <span className={`chip health-grade is-${healthTone}`}>
               {health.grade}
             </span>
             <span className="health-score health-score-pop" key={health.score}>
-              {health.score}
+              {displayScore}
               <span className="health-score-max">/100</span>
             </span>
           </span>
@@ -781,7 +814,7 @@ export function ListingResults({
         >
           <span
             className={`health-bar-fill is-${healthTone}`}
-            style={{ width: `${health.score}%` }}
+            style={{ width: `${displayScore}%` }}
           />
         </div>
 
@@ -850,26 +883,9 @@ export function ListingResults({
 
       <div className="listing-grid">
         <article className="preview-card" aria-label="Live listing preview">
-          <div
-            className="preview-media"
-            onMouseMove={(event) => {
-              const rect = event.currentTarget.getBoundingClientRect();
-              setTilt({
-                x: (event.clientX - rect.left) / rect.width - 0.5,
-                y: (event.clientY - rect.top) / rect.height - 0.5,
-              });
-            }}
-            onMouseLeave={() => setTilt({ x: 0, y: 0 })}
-          >
+          <div className="preview-media">
             {previewSrc ? (
-              <img
-                src={previewSrc}
-                alt="Product being listed"
-                className="preview-parallax-img"
-                style={{
-                  transform: `scale(1.07) translate(${-tilt.x * 12}px, ${-tilt.y * 12}px)`,
-                }}
-              />
+              <img src={previewSrc} alt="Product being listed" />
             ) : (
               <div className="preview-media-empty">
                 <ImageIcon size={20} strokeWidth={1.5} aria-hidden />
@@ -923,7 +939,7 @@ export function ListingResults({
                     draft.suggestedPrice ? "" : " is-empty"
                   }`}
                 >
-                  {draft.suggestedPrice || "Price pending"}
+                  {formatPrice(draft.suggestedPrice) || "Price pending"}
                 </div>
                 <p className="preview-price-hint">
                   Estimate only · not live market data
@@ -1322,7 +1338,7 @@ export function ListingResults({
                     </span>
                   </label>
                   <CopyFieldButton
-                    value={draft.suggestedPrice}
+                    value={formatPrice(draft.suggestedPrice)}
                     label="Price"
                   />
                 </div>
@@ -1334,6 +1350,11 @@ export function ListingResults({
                   onChange={(event) =>
                     update("suggestedPrice", event.target.value)
                   }
+                  onBlur={(event) => {
+                    const next = formatPrice(event.target.value);
+                    if (next !== event.target.value)
+                      update("suggestedPrice", next);
+                  }}
                   placeholder={`e.g. ${currency === "INR" ? "₹1,999 INR" : "$24.99 USD"}`}
                 />
               </div>

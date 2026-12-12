@@ -195,6 +195,7 @@ INFORMATION RULES (highest priority):
 - Identify the main product and ignore background objects, furniture, screens, wallpapers, packaging, loose cables, and decorations unless they are clearly part of what is being sold.
 - Describe only characteristics that are clearly visible on the product or explicitly supplied by the seller.
 - Never invent brand, model, processor, RAM, storage, dimensions, material, colour, age, condition, accessories, or defects.
+- MODEL RULE: Include a specific model or series name (e.g. "G7", "G3", "iPhone 13", "Galaxy S22", "X200") in the title, descriptions, features, or keywords ONLY when that exact model text is clearly readable in the photo (printed branding, badge, or label) or the seller provided it. Never guess a model from the product's shape, design, colours, ports, stickers, or resemblance to a known product. A visible brand logo alone never justifies a model or series. When no model is readable or provided, use the generic form — visible/provided brand (if any) plus generic product type, e.g. "Dell gaming laptop", "Smartphone", "Running shoes".
 - Never infer condition from how the product looks. Do not call it "like new", "excellent", "perfect", "mint", or similar unless the seller provided that condition.
 - Seller-provided details override visual guesses. If the photo and the details disagree, trust the seller.
 - Do not describe the photo itself. Never write "the image shows", "pictured on", "against a yellow background", or similar.
@@ -205,7 +206,7 @@ STYLE RULES:
 - Write like a real marketplace seller, not a marketing brochure.
 - Avoid generic filler and repetitive AI phrases such as "elevate your", "look no further", "perfect for", "whether you're", "this stunning", "must-have", "seamless", "unleash", and "premium quality".
 - Avoid exaggerated claims such as "best in the market", "perfect condition", "high-end", or "top quality" unless the seller explicitly provided evidence.
-- Keep the title specific and natural. Include brand and model only when provided or clearly visible. Do not add condition to the title unless the seller provided it.
+- Keep the title specific and natural. Include brand only when provided or clearly readable, and a model/series only under the MODEL RULE above. Do not add condition to the title unless the seller provided it.
 - Keep the short description to 1-2 buyer-focused sentences.
 - Keep the detailed description to at most two short paragraphs. Focus on what the product is, its notable visible or provided features, and what is included only if provided. Do not repeat the same idea in different words.
 - Key features must be concrete and non-duplicated. Use 3-6 bullets. At least half of the bullets must describe traits visible in the photo (shape, colour, parts, materials, controls, screen, ports, markings). Do not fill bullets by merely restating seller-provided fields such as brand, model, condition, or age — mention those in the title or descriptions when relevant instead.
@@ -258,6 +259,67 @@ def _image_to_bytes(image: Image.Image) -> bytes:
         image = image.convert("RGB")
     image.save(buf, format="JPEG", quality=90)
     return buf.getvalue()
+
+
+def _format_price_amount(amount: float, indian_grouping: bool) -> str:
+    """Group an amount the Indian way (lakh/crore) when needed, else Western."""
+    if not float(amount).is_integer():
+        return f"{amount:,.2f}".rstrip("0").rstrip(".")
+    value = int(amount)
+    digits = str(abs(value))
+    if not indian_grouping or len(digits) <= 3:
+        grouped = f"{abs(value):,}"
+    else:
+        head, tail = digits[:-3], digits[-3:]
+        parts: list[str] = []
+        while len(head) > 2:
+            parts.insert(0, head[-2:])
+            head = head[:-2]
+        if head:
+            parts.insert(0, head)
+        grouped = ",".join(parts + [tail])
+    return f"-{grouped}" if value < 0 else grouped
+
+
+def _normalize_price(text: str) -> str:
+    """Collapse an AI price string to ONE clean form.
+
+    Two or more amounts (including mangled triples) become a single
+    "₹MIN – ₹MAX INR" range; a lone amount stays a clean single price.
+    Unparseable text is returned trimmed and unchanged.
+    """
+    raw = (text or "").strip()
+    if not raw:
+        return ""
+    numbers = [
+        float(match.replace(",", ""))
+        for match in re.findall(r"\d[\d,]*(?:\.\d+)?", raw)
+    ]
+    numbers = [n for n in numbers if n > 0]
+    if not numbers:
+        return raw
+
+    # (symbol prefix, code suffix, indian grouping) — first match wins.
+    if re.search(r"₹|\bINR\b|\bRs\.?\b", raw, re.IGNORECASE):
+        symbol, code, indian = "₹", "INR", True
+    elif re.search(r"€|\bEUR\b", raw, re.IGNORECASE):
+        symbol, code, indian = "€", "EUR", False
+    elif re.search(r"£|\bGBP\b", raw, re.IGNORECASE):
+        symbol, code, indian = "£", "GBP", False
+    elif re.search(r"\bAED\b", raw, re.IGNORECASE):
+        symbol, code, indian = "AED ", "", False
+    elif re.search(r"\$|\bUSD\b", raw, re.IGNORECASE):
+        symbol, code, indian = "$", "USD", False
+    else:
+        symbol, code, indian = "", "", True
+
+    def amount(value: float) -> str:
+        return f"{symbol}{_format_price_amount(value, indian)}"
+
+    suffix = f" {code}" if code else ""
+    if len(numbers) == 1:
+        return f"{amount(numbers[0])}{suffix}"
+    return f"{amount(min(numbers))} – {amount(max(numbers))}{suffix}"
 
 
 def _parse_listing_response(raw_text: str) -> dict:
@@ -383,6 +445,10 @@ def _parse_listing_response(raw_text: str) -> dict:
     ):
         if result[field]:
             result[field] = " ".join(result[field]).split("\n")[0].strip()
+
+    # Price: collapse to one clean single/range form (never a mangled triple).
+    if result["suggested_price"]:
+        result["suggested_price"] = _normalize_price(str(result["suggested_price"]))
 
     # Keywords: join, dedupe-adjacent, clean
     if result["keywords"]:

@@ -65,16 +65,21 @@
     }
   }
 
+  // One plain number for the platform price field: the upper end of a
+  // range (or the price itself when single). Decimals stay intact, so
+  // "$24.99" sends 24.99 — never 99.
   function maxPriceNumber(priceText) {
-    var matches = (priceText || "").match(/\d[\d,]*/g) || [];
+    var matches = (priceText || "").match(/\d[\d,]*(?:\.\d+)?/g) || [];
     var values = matches
       .map(function (m) {
-        return parseInt(m.replace(/,/g, ""), 10);
+        return parseFloat(m.replace(/,/g, ""));
       })
       .filter(function (n) {
-        return !isNaN(n);
+        return !isNaN(n) && n > 0;
       });
-    return values.length ? String(Math.max.apply(null, values)) : "";
+    if (!values.length) return "";
+    var max = Math.max.apply(null, values);
+    return String(Math.round(max * 100) / 100);
   }
 
   function fieldForLabel(texts) {

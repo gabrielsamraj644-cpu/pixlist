@@ -10,6 +10,7 @@ import {
   Sparkles,
   Trash2,
 } from "lucide-react";
+import { formatPrice } from "../price";
 import type { SessionListing } from "../types";
 
 interface HistoryProps {
@@ -151,7 +152,7 @@ export function History({
                 <span className="history-card-foot">
                   <span className="history-card-price-block">
                     <span className="history-card-price">
-                      {item.listing.suggestedPrice || "No price"}
+                      {formatPrice(item.listing.suggestedPrice) || "No price"}
                     </span>
                     <span className="history-card-price-label">
                       {item.listing.suggestedPrice

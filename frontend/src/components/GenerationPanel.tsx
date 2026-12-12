@@ -368,7 +368,7 @@ export function GenerationPanel({
       <div className="generate-wrap">
         <button
           type="button"
-          className="btn btn-primary btn-lg btn-block"
+          className={`btn btn-primary btn-lg btn-block${isGenerating ? " is-generating" : ""}`}
           onClick={onGenerate}
           disabled={!fileReady || isGenerating}
         >

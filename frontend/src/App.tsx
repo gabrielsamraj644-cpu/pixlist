@@ -5,11 +5,14 @@ import {
   Check,
   Loader2,
   Menu,
+  Moon,
   RotateCcw,
   Sparkles,
+  Sun,
 } from "lucide-react";
 import { UploadZone, type UploadState } from "./components/UploadZone";
 import { GenerationPanel } from "./components/GenerationPanel";
+import CrystalBanner from "./components/CrystalBanner";
 import { ListingResults } from "./components/ListingResults";
 import { Dashboard } from "./components/Dashboard";
 import { History } from "./components/History";
@@ -235,10 +238,34 @@ export default function App() {
   });
   const uploadStartedAtRef = useRef<number | null>(null);
   const [detectedKey, setDetectedKey] = useState<string | null>(null);
+  const [navFading, setNavFading] = useState(false);
   const [detectedFields, setDetectedFields] = useState<string[]>([]);
   const [introPhase, setIntroPhase] = useState<"show" | "hide" | "gone">(
     "show",
   );
+  const [theme, setTheme] = useState<"dark" | "light">(() => {
+    try {
+      const stored = window.localStorage.getItem("pixlist-theme");
+      const initial = stored === "light" ? "light" : "dark";
+      document.documentElement.dataset.theme = initial;
+      return initial;
+    } catch {
+      return "dark";
+    }
+  });
+
+  const handleToggleTheme = useCallback(() => {
+    setTheme((previous) => {
+      const next = previous === "dark" ? "light" : "dark";
+      document.documentElement.dataset.theme = next;
+      try {
+        window.localStorage.setItem("pixlist-theme", next);
+      } catch {
+        /* session-only fallback */
+      }
+      return next;
+    });
+  }, []);
   const [currencyPref, setCurrencyPref] = useState<string | null>(() => {
     try {
       return window.localStorage.getItem("pixlist-currency");
@@ -444,11 +471,11 @@ export default function App() {
     ).matches;
     const hideTimer = window.setTimeout(
       () => setIntroPhase("hide"),
-      reduced ? 50 : 950,
+      reduced ? 50 : 600,
     );
     const goneTimer = window.setTimeout(
       () => setIntroPhase("gone"),
-      reduced ? 120 : 1500,
+      reduced ? 120 : 900,
     );
     if (reduced)
       return () => {
@@ -616,7 +643,18 @@ export default function App() {
     effectiveCurrency,
   ]);
 
+  const beginNavFade = useCallback(() => {
+    setNavFading(true);
+    if (transitionTimer.current)
+      window.clearTimeout(transitionTimer.current);
+    transitionTimer.current = window.setTimeout(
+      () => setNavFading(false),
+      300,
+    );
+  }, []);
+
   const handleStartOver = useCallback(() => {
+    beginNavFade();
     setUpload(EMPTY_UPLOAD);
     setDetails(EMPTY_DETAILS);
     setDetectedKey(null);
@@ -688,36 +726,15 @@ export default function App() {
     (next: AppView) => {
       setMobileOpen(false);
       if (next === view) return;
-      if (transitionTimer.current)
-        window.clearTimeout(transitionTimer.current);
-
-      const scrollTop = () => {
-        if (lenisRef.current) {
-          lenisRef.current.scrollTo(0, { duration: 1.0 });
-        } else {
-          window.scrollTo({ top: 0, behavior: "smooth" });
-        }
-      };
-
-      // Branded transition: cover with the intro overlay, swap the view
-      // underneath, then reveal. Skipped for reduced-motion users.
-      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-        setView(next);
-        scrollTop();
-        return;
+      beginNavFade();
+      setView(next);
+      if (lenisRef.current) {
+        lenisRef.current.scrollTo(0, { immediate: true });
+      } else {
+        window.scrollTo(0, 0);
       }
-      setIntroPhase("show");
-      transitionTimer.current = window.setTimeout(() => {
-        setView(next);
-        scrollTop();
-        setIntroPhase("hide");
-        transitionTimer.current = window.setTimeout(
-          () => setIntroPhase("gone"),
-          550,
-        );
-      }, 650);
     },
-    [view],
+    [beginNavFade, view],
   );
 
   const handleDuplicateListing = useCallback((id: string) => {
@@ -746,6 +763,7 @@ export default function App() {
 
   const handleOpenSession = useCallback(
     (item: SessionListing) => {
+      beginNavFade();
       setUpload({
         files: [...item.files],
         previews: [...item.imageSrcs],
@@ -783,11 +801,20 @@ export default function App() {
         <motion.div
           className="intro-overlay"
           animate={{ opacity: introPhase === "hide" ? 0 : 1 }}
-          transition={{ duration: 0.45, ease: "easeOut" }}
+          transition={{ duration: 0.3, ease: "easeOut" }}
           aria-hidden="true"
         >
           <div className="intro-inner">
-            <div className="intro-word">Pixlist</div>
+            <div className="intro-brand">
+              <img
+                className="intro-icon"
+                src="/pixlist-icon.svg"
+                alt=""
+                width={72}
+                height={72}
+              />
+              <div className="intro-word">Pixlist</div>
+            </div>
             <div className="intro-bar">
               <span />
             </div>
@@ -815,7 +842,9 @@ export default function App() {
         )}
 
         <div className="app-body">
-          <div className="main-shell">
+          <div
+            className={`main-shell${navFading ? " is-nav-fading" : ""}`}
+          >
           <header className="topbar">
             <div className="topbar-left">
               <button
@@ -833,12 +862,37 @@ export default function App() {
                   <span className="breadcrumb-sep">/</span>
                   <span className="breadcrumb-current">{breadcrumb}</span>
                 </div>
-                <h1 className="page-title">{pageTitle}</h1>
-                <p className="page-desc">{pageDescription}</p>
+                {view === "overview" && (
+                  <>
+                    <h1 className="page-title">{pageTitle}</h1>
+                    <p className="page-desc">{pageDescription}</p>
+                  </>
+                )}
               </div>
             </div>
 
             <div className="topbar-actions">
+              <button
+                type="button"
+                className="icon-btn"
+                onClick={handleToggleTheme}
+                aria-label={
+                  theme === "dark"
+                    ? "Switch to light theme"
+                    : "Switch to dark theme"
+                }
+                title={
+                  theme === "dark"
+                    ? "Switch to light theme"
+                    : "Switch to dark theme"
+                }
+              >
+                {theme === "dark" ? (
+                  <Sun size={17} strokeWidth={2} />
+                ) : (
+                  <Moon size={17} strokeWidth={2} />
+                )}
+              </button>
               <BackendPill online={backendOnline} />
 
               {isStudio ? (
@@ -866,7 +920,12 @@ export default function App() {
 
           <main className="page-content">
             <div hidden={view !== "studio"}>
-              <Workflow hasFile={upload.ready} generation={generation} />
+              <CrystalBanner
+                title="Create listing"
+                subtitle="Upload a product photo and shape a listing ready to publish."
+              >
+                <Workflow hasFile={upload.ready} generation={generation} />
+              </CrystalBanner>
 
               <div className="studio-surface">
                 <section
@@ -983,6 +1042,15 @@ export default function App() {
             </div>
 
             <div hidden={view !== "history"}>
+              <CrystalBanner
+                title="Listing history"
+                subtitle="Reopen a saved draft and keep refining it."
+              >
+                <span className="banner-count">
+                  {history.length}{" "}
+                  {history.length === 1 ? "draft" : "drafts"} saved
+                </span>
+              </CrystalBanner>
               <History
                 history={history}
                 onOpenListing={handleOpenSession}

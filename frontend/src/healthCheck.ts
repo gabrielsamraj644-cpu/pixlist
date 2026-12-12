@@ -8,7 +8,9 @@
  * rather than claimed.
  */
 
-import type { ProductDetails, ProductListing } from "./types";
+import type { ProductDetails, ProductListing, ProductType } from "./types";
+import { inferProductType } from "./details.ts";
+import { formatPrice, isCleanPriceRange } from "./price.ts";
 
 export type HealthStatus = "pass" | "warn" | "fail";
 
@@ -20,6 +22,8 @@ export interface HealthCheckItem {
   detail: string;
   /** How to fix it. Only present for warn/fail items. */
   suggestion?: string;
+  /** Custom point deduction overriding the default fail/warn cost. */
+  points?: number;
 }
 
 export interface HealthReport {
@@ -394,15 +398,15 @@ export function evaluateListingHealth(
     id: "price-present",
     label: "Price",
     status: price ? "pass" : "fail",
-    detail: price ? price : "No price estimate yet.",
+    detail: price ? formatPrice(price) : "No price estimate yet.",
     ...(!price
       ? { suggestion: "Regenerate, or enter your own price — the note explains it is an estimate." }
       : {}),
   });
 
-  const isPriceRange = /\d\s*(?:-|–|—|\bto\b)\s*\d/i.test(
-    price.replace(/[$₹€£]/g, ""),
-  );
+  // A mangled multi-number string (e.g. three amounts) is not a clean range:
+  // only exactly one "number – number" pair passes; Fix replaces the rest.
+  const isPriceRange = isCleanPriceRange(price);
   add({
     id: "price-range",
     label: "Price range",
@@ -502,11 +506,100 @@ export function evaluateListingHealth(
         }),
   });
 
+  // --- Key specs for the detected product type --------------------------------
+  // Draft quality stays the score's core, but missing key specs for the
+  // product type cost a small deduction each (-3). A spec counts as present
+  // when it appears in the listing copy OR in the seller-provided details,
+  // so filling the dropdowns (or editing copy) raises the score live.
+  // Nothing is capped and nothing is invented — unknown stays unknown.
+  const specRules: Partial<
+    Record<
+      ProductType,
+      Array<{
+        field: "processor" | "gpu" | "ram" | "storage" | "mrp" | "expiry" | "quantity" | "size" | "colour" | "dimensions" | "material";
+        label: string;
+        pattern: RegExp;
+      }>
+    >
+  > = {
+    electronics: [
+      { field: "processor", label: "Processor", pattern: /\b(intel|amd|ryzen|core i\d|snapdragon|mediatek|processor|cpu)\b/i },
+      { field: "ram", label: "RAM", pattern: /\d+\s*gb\s*(ram|memory)\b/i },
+      { field: "storage", label: "Storage", pattern: /\d+\s*(gb|tb)\s*(ssd|hdd|nvme|storage)\b/i },
+      { field: "gpu", label: "GPU", pattern: /\b(rtx|gtx|geforce|radeon|graphics|gpu)\b/i },
+    ],
+    retail: [
+      { field: "mrp", label: "MRP", pattern: /(₹|rs\.?|inr|mrp)\s*[\d,]+/i },
+      { field: "expiry", label: "Expiry", pattern: /\b(exp\.?|expiry|best before|expires)\b/i },
+      { field: "quantity", label: "Quantity", pattern: /\b\d+\s*(g|gm|kg|ml|l|litres?|liters?|pcs|pieces|pack)\b/i },
+    ],
+    clothing: [
+      { field: "size", label: "Size", pattern: /\b(xs|s|m|l|xl|xxl|size)\b/i },
+      { field: "colour", label: "Colour", pattern: /\b(black|white|red|blue|green|yellow|orange|pink|purple|brown|grey|gray|silver|gold|navy|olive|maroon|beige|cream)\b/i },
+    ],
+    furniture: [
+      { field: "dimensions", label: "Dimensions", pattern: /\b\d+\s*(cm|mm|m|inch|in)\b/i },
+      { field: "material", label: "Material", pattern: /\b(wood|oak|teak|steel|metal|plastic|fabric|leather|glass)\b/i },
+    ],
+    home: [
+      { field: "material", label: "Material", pattern: /\b(wood|oak|teak|steel|metal|plastic|fabric|leather|glass|ceramic)\b/i },
+    ],
+  };
+  const specType: ProductType =
+    details?.productType && details.productType !== "auto"
+      ? details.productType
+      : inferProductType(category);
+  for (const rule of specRules[specType] ?? []) {
+    const provided = clean(details?.[rule.field] ?? "");
+    const present = Boolean(provided) || rule.pattern.test(copy);
+    add({
+      id: `spec-${rule.field}`,
+      label: rule.label,
+      status: present ? "pass" : "warn",
+      points: 3,
+      detail: present
+        ? provided
+          ? `${rule.label} provided: ${provided}.`
+          : `${rule.label} mentioned in the listing.`
+        : `No ${rule.label.toLowerCase()} in the listing or your details.`,
+      ...(present
+        ? {}
+        : { suggestion: `Add ${rule.label}: +3` }),
+    });
+  }
+
+  // --- Model name (electronics only) -----------------------------------------
+  // A specific model/series ("G7", "iPhone 13") may only appear when it is
+  // readable in the photos or seller-provided — the generation prompt now
+  // forbids guessing one from shape. The frontend cannot re-read the photo,
+  // so a model token in the copy counts as present; seller-provided details
+  // model also counts. Neither present -> small deduction, never invented.
+  if (specType === "electronics") {
+    const modelPattern =
+      /\b(?:[a-z]{1,3}\d{1,3}(?:\s(?:15|16|14|13))?|iphone\s*\d+|galaxy\s*[a-z]?\d*|series\s*\d+)\b/i;
+    const modelHaystack = `${copy} ${listing.keywords.toLowerCase()}`;
+    const modelInCopy = modelPattern.test(modelHaystack);
+    add({
+      id: "model-name",
+      label: "Model name",
+      status: detailModel || modelInCopy ? "pass" : "warn",
+      points: 3,
+      detail: detailModel
+        ? `Model provided: ${detailModel}.`
+        : modelInCopy
+          ? "Model/series named in the listing."
+          : "No model or series name in the listing or your details.",
+      ...(detailModel || modelInCopy
+        ? {}
+        : { suggestion: "Add model name: +3" }),
+    });
+  }
+
   // --- Score --------------------------------------------------------------------
   let score = 100;
   for (const check of checks) {
-    if (check.status === "fail") score -= FAIL_COST;
-    else if (check.status === "warn") score -= WARN_COST;
+    if (check.status === "fail") score -= check.points ?? FAIL_COST;
+    else if (check.status === "warn") score -= check.points ?? WARN_COST;
   }
   score = Math.max(0, Math.min(100, score));
 
