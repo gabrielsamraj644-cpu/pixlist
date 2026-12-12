@@ -1,7 +1,7 @@
 /* ===========================================================================
-   Shared scale tokens + V1 mirrors of the JOB1 size trims + theme fade.
-   Loaded between index.css (V1 icy base) and workbench.css (V2, scoped
-   under html[data-ui="v2"]). Small text floor stays 13px everywhere.
+   Shared scale tokens + Frost mirrors of the JOB1 size trims + theme fade.
+   Loaded between index.css (Frost icy base) and workbench.css (Ledger, scoped
+   under html[data-ui="ledger"]). Small text floor stays 13px everywhere.
    =========================================================================== */
 
 :root {
@@ -23,7 +23,7 @@
   --fs-xs: 13px;
 }
 
-/* Fade between V1/V2 paint (under 300ms, colour-only: no layout jump) */
+/* Fade between Frost/Ledger paint (under 300ms, colour-only: no layout jump) */
 body,
 .sidebar,
 .topbar,
@@ -44,64 +44,64 @@ body,
     color 0.25s ease;
 }
 
-/* JOB1 trims mirrored for V1 (icy base sizes were larger) */
-html[data-ui="v1"] .hero-title {
+/* JOB1 trims mirrored for Frost (icy base sizes were larger) */
+html[data-ui="frost"] .hero-title {
   font-size: clamp(24px, 3.3vw, 37px);
 }
 
-html[data-ui="v1"] .hero-landing {
+html[data-ui="frost"] .hero-landing {
   padding: 26px 28px;
 }
 
-html[data-ui="v1"] .hero-aside {
+html[data-ui="frost"] .hero-aside {
   padding: 18px;
 }
 
-html[data-ui="v1"] .topbar {
+html[data-ui="frost"] .topbar {
   padding: 14px 24px 12px;
 }
 
-html[data-ui="v1"] .page-title {
+html[data-ui="frost"] .page-title {
   font-size: var(--fs-h2);
 }
 
-html[data-ui="v1"] .page-banner-copy h1 {
+html[data-ui="frost"] .page-banner-copy h1 {
   font-size: 29px;
 }
 
-html[data-ui="v1"] .health-title {
+html[data-ui="frost"] .health-title {
   font-size: 20px;
 }
 
-html[data-ui="v1"] .btn {
+html[data-ui="frost"] .btn {
   padding: 8px 14px;
 }
 
-html[data-ui="v1"] .btn-lg {
+html[data-ui="frost"] .btn-lg {
   padding: 12px 22px;
 }
 
-html[data-ui="v1"] .btn-sm {
+html[data-ui="frost"] .btn-sm {
   padding: 7px 12px;
 }
 
-html[data-ui="v1"] .sidebar {
+html[data-ui="frost"] .sidebar {
   padding: 16px 12px 14px;
 }
 
-html[data-ui="v1"] .brand {
+html[data-ui="frost"] .brand {
   padding-bottom: 14px;
 }
 
-html[data-ui="v1"] .landing-step {
+html[data-ui="frost"] .landing-step {
   padding: 18px 20px;
 }
 
-html[data-ui="v1"] .page-content {
+html[data-ui="frost"] .page-content {
   padding-top: 20px;
 }
 
-/* V1/V2 switcher (top bar) */
+/* Frost/Ledger switcher (top bar) */
 .ui-version-toggle {
   display: inline-flex;
   border: 1.5px solid var(--ink);
@@ -128,16 +128,162 @@ html[data-ui="v1"] .page-content {
   color: #ffffff;
 }
 
-html[data-ui="v1"] .ui-version-toggle {
+html[data-ui="frost"] .ui-version-toggle {
   background: rgba(255, 255, 255, 0.08);
   border-color: rgba(255, 255, 255, 0.35);
 }
 
-html[data-ui="v1"] .ui-version-toggle button {
+html[data-ui="frost"] .ui-version-toggle button {
   color: rgba(255, 255, 255, 0.75);
 }
 
-html[data-ui="v1"] .ui-version-toggle button.is-active {
+html[data-ui="frost"] .ui-version-toggle button.is-active {
   background: #2f6bff;
   color: #ffffff;
+}
+
+/* History: fixed 4:3 thumbs (capped), 4/3/2 columns, everything visible -- */
+html[data-ui] .history-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--sp-4);
+}
+
+html[data-ui] .history-thumb {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  max-height: 190px;
+}
+
+html[data-ui] .history-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+html[data-ui] .history-card-body {
+  padding: 12px 16px;
+}
+
+html[data-ui] .history-card-foot {
+  padding: 10px 16px;
+}
+
+html[data-ui] .history-card-actions {
+  padding: 10px 16px;
+}
+
+@media (max-width: 1500px) {
+  html[data-ui] .history-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 1150px) {
+  html[data-ui] .history-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 720px) {
+  html[data-ui] .history-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Theme-switch branded loader (600-900ms, fade only, reduced-motion safe) - */
+.theme-loader {
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  opacity: 0;
+  animation: theme-loader-in 0.25s ease forwards;
+  transition: opacity 0.25s ease;
+}
+
+.theme-loader.is-leaving {
+  opacity: 0 !important;
+}
+
+.theme-loader--frost {
+  background: linear-gradient(160deg, #0a1e3c 0%, #123a66 70%, #2f6bff 130%);
+  color: #ffffff;
+}
+
+.theme-loader--ledger {
+  background: var(--bg);
+  color: var(--ink);
+}
+
+.theme-loader-icon {
+  border-radius: 14px;
+}
+
+.theme-loader-word {
+  font-size: 34px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+
+.theme-loader--ledger .theme-loader-word {
+  font-family: Georgia, "Times New Roman", Times, serif;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+.theme-loader-sub {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  opacity: 0.85;
+}
+
+.theme-loader-bar {
+  width: 180px;
+  height: 3px;
+  margin-top: 14px;
+  border-radius: 999px;
+  background: currentColor;
+  opacity: 0.9;
+  overflow: hidden;
+}
+
+.theme-loader-bar span {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: currentColor;
+  animation: theme-loader-progress 0.8s linear forwards;
+}
+
+@keyframes theme-loader-in {
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes theme-loader-progress {
+  to {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .theme-loader {
+    animation: none;
+    opacity: 1;
+    transition: opacity 0.2s ease;
+  }
+
+  .theme-loader-bar span {
+    animation: none;
+    width: 100%;
+  }
 }

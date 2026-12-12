@@ -18,7 +18,7 @@ import { BASE_URL } from "../api";
 import { formatPrice } from "../price";
 import type { ConfigResponse, SessionListing } from "../types";
 
-// V1-only 3D hero: loaded (with three.js) only while V1 is active.
+// Frost-only 3D hero: loaded (with three.js) only while Frost is active.
 const HeroScene = lazy(() => import("./HeroScene"));
 
 interface DashboardProps {
@@ -32,7 +32,7 @@ interface DashboardProps {
   onOpenListing: (item: SessionListing) => void;
   onViewHistory: () => void;
   onRetryConfig: () => void;
-  uiVersion?: "v1" | "v2";
+  uiVersion?: "frost" | "ledger";
 }
 
 function hostOf(url: string): string {
@@ -61,7 +61,7 @@ export function Dashboard({
   onOpenListing,
   onViewHistory,
   onRetryConfig,
-  uiVersion = "v2",
+  uiVersion = "ledger",
 }: DashboardProps) {
   const backendValue =
     backendOnline === null
@@ -119,7 +119,7 @@ export function Dashboard({
   return (
     <div className="dashboard-view">
       <section className="hero hero-landing">
-        {uiVersion === "v1" && (
+        {uiVersion === "frost" && (
           <Suspense
             fallback={
               <div className="hero-scene" aria-hidden="true">
@@ -165,7 +165,7 @@ export function Dashboard({
           </div>
         </div>
 
-        {uiVersion === "v1" ? (
+        {uiVersion === "frost" ? (
           <aside className="hero-aside" aria-hidden>
             <div className="hero-aside-top">
               <span className="hero-aside-kicker">A complete first draft</span>
@@ -224,7 +224,7 @@ export function Dashboard({
         )}
       </section>
 
-      {uiVersion === "v1" && (
+      {uiVersion === "frost" && (
         <div className="marquee" aria-hidden="true">
           <div className="marquee-track">
             {[0, 1].map((copy) => (

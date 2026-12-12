@@ -31,7 +31,7 @@ interface ListingResultsProps {
   details?: ProductDetails;
   currency?: string;
   onCurrencyChange?: (currency: string) => void;
-  uiVersion?: "v1" | "v2";
+  uiVersion?: "frost" | "ledger";
 }
 
 function cleanList(values: string[]): string[] {
@@ -273,7 +273,7 @@ export function ListingResults({
   details,
   currency = "USD",
   onCurrencyChange,
-  uiVersion = "v2",
+  uiVersion = "ledger",
 }: ListingResultsProps) {
   const [draft, setDraft] = useState<ProductListing>(() => ({
     ...listing,

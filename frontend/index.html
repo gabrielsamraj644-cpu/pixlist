@@ -9,14 +9,16 @@
     <script>
       try {
         var ui = new URLSearchParams(location.search).get("ui");
-        document.documentElement.dataset.ui =
-          ui === "v1" || ui === "v2"
-            ? ui
-            : localStorage.getItem("pixlist-ui-version") === "v1"
-              ? "v1"
-              : "v2";
+        var names = { v1: "frost", v2: "ledger", frost: "frost", ledger: "ledger" };
+        var stored = null;
+        try {
+          stored =
+            localStorage.getItem("pixlist-theme-version") ||
+            localStorage.getItem("pixlist-ui-version");
+        } catch (e) {}
+        document.documentElement.dataset.ui = names[ui] || names[stored] || "ledger";
       } catch (e) {
-        document.documentElement.dataset.ui = "v2";
+        document.documentElement.dataset.ui = "ledger";
       }
     </script>
     <title>Pixlist — Create product listings from photos</title>

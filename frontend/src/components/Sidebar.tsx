@@ -14,6 +14,7 @@ interface SidebarProps {
   backendOnline: boolean | null;
   config: ConfigResponse | null;
   historyCount: number;
+  uiVersion?: "frost" | "ledger";
 }
 
 type StatusTone = "ready" | "warn" | "offline";
@@ -71,6 +72,7 @@ export function Sidebar({
   backendOnline,
   config,
   historyCount,
+  uiVersion = "ledger",
 }: SidebarProps) {
   const status = statusFor(backendOnline, config);
 
@@ -78,7 +80,16 @@ export function Sidebar({
     <aside className={`sidebar${mobileOpen ? " is-open" : ""}`}>
       <div className="brand">
         <div className="brand-mark" aria-hidden>
-          <img src="/pixlist-icon.svg" alt="" width={36} height={36} />
+          <img
+            src={
+              uiVersion === "frost"
+                ? "/pixlist-icon-frost.svg"
+                : "/pixlist-icon.svg"
+            }
+            alt=""
+            width={36}
+            height={36}
+          />
         </div>
         <div className="brand-copy">
           <div className="brand-name">Pixlist</div>

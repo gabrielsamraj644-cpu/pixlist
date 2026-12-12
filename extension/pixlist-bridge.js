@@ -24,7 +24,7 @@
           listing: data.listing,
           brand: data.brand || "",
           detectedKey: data.detectedKey || "",
-          uiVersion: data.uiVersion === "v1" ? "v1" : "v2",
+          uiVersion: data.uiVersion === "frost" ? "frost" : "ledger",
           photos: data.photos || [],
           platform: data.platform || "olx",
           savedAt: Date.now(),

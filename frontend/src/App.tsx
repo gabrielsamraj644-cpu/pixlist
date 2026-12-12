@@ -267,26 +267,64 @@ export default function App() {
     });
   }, []);
 
-  // Interface version: "v2" (workbench, default) or "v1" (icy). The inline
+  // Interface version: "ledger" (workbench, default) or "frost" (icy). The inline
   // script in index.html sets data-ui before first paint; this state mirrors
   // it for React (Dashboard hero) and the topbar toggle. Storage failures
   // fall back to session-only.
-  const [uiVersion, setUiVersion] = useState<"v1" | "v2">(() => {
-    const initial =
-      document.documentElement.dataset.ui === "v1" ? "v1" : "v2";
+  const [uiVersion, setUiVersion] = useState<"frost" | "ledger">(() => {
+    const rawUi = document.documentElement.dataset.ui;
+    const initial = rawUi === "frost" || rawUi === "v1" ? "frost" : "ledger";
     document.documentElement.dataset.ui = initial;
     return initial;
   });
 
-  const handleSetUiVersion = useCallback((next: "v1" | "v2") => {
+  // Branded loading screen shown briefly whenever the version switches.
+  const [themeLoader, setThemeLoader] = useState<{
+    target: "frost" | "ledger";
+    leaving: boolean;
+  } | null>(null);
+  const themeLoaderTimers = useRef<number[]>([]);
+
+  const handleSetUiVersion = useCallback((next: "frost" | "ledger") => {
     document.documentElement.dataset.ui = next;
     try {
-      window.localStorage.setItem("pixlist-ui-version", next);
+      window.localStorage.setItem("pixlist-theme-version", next);
+      window.localStorage.removeItem("pixlist-ui-version");
     } catch {
       /* session-only fallback */
     }
     setUiVersion(next);
+    const reduced = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+    themeLoaderTimers.current.forEach((timer) =>
+      window.clearTimeout(timer),
+    );
+    setThemeLoader({ target: next, leaving: false });
+    themeLoaderTimers.current = [
+      window.setTimeout(
+        () =>
+          setThemeLoader((previous) =>
+            previous ? { ...previous, leaving: true } : previous,
+          ),
+        reduced ? 220 : 600,
+      ),
+      window.setTimeout(() => setThemeLoader(null), reduced ? 450 : 850),
+    ];
   }, []);
+
+  // Theme-aware favicon: Frost tile vs Ledger tag.
+  useEffect(() => {
+    const href =
+      uiVersion === "frost"
+        ? "/pixlist-icon-frost.svg"
+        : "/pixlist-icon.svg";
+    document
+      .querySelectorAll('link[rel="icon"], link[rel="apple-touch-icon"]')
+      .forEach((link) => {
+        link.setAttribute("href", href);
+      });
+  }, [uiVersion]);
   const [currencyPref, setCurrencyPref] = useState<string | null>(() => {
     try {
       return window.localStorage.getItem("pixlist-currency");
@@ -829,7 +867,11 @@ export default function App() {
             <div className="intro-brand">
               <img
                 className="intro-icon"
-                src="/pixlist-icon.svg"
+                src={
+                  uiVersion === "frost"
+                    ? "/pixlist-icon-frost.svg"
+                    : "/pixlist-icon.svg"
+                }
                 alt=""
                 width={72}
                 height={72}
@@ -842,6 +884,32 @@ export default function App() {
           </div>
         </motion.div>
       )}
+      {themeLoader && (
+        <div
+          className={`theme-loader theme-loader--${themeLoader.target}${
+            themeLoader.leaving ? " is-leaving" : ""
+          }`}
+          role="status"
+          aria-label={`Switching to ${themeLoader.target === "frost" ? "Frost" : "Ledger"} theme`}
+        >
+          <img
+            className="theme-loader-icon"
+            src={
+              themeLoader.target === "frost"
+                ? "/pixlist-icon-frost.svg"
+                : "/pixlist-icon.svg"
+            }
+            alt=""
+            width={64}
+            height={64}
+          />
+          <div className="theme-loader-word">Pixlist</div>
+          <div className="theme-loader-sub">Product studio</div>
+          <div className="theme-loader-bar" aria-hidden="true">
+            <span />
+          </div>
+        </div>
+      )}
       <div className="app-shell">
         <Sidebar
           view={view}
@@ -851,6 +919,7 @@ export default function App() {
           backendOnline={backendOnline}
           config={config}
           historyCount={history.length}
+          uiVersion={uiVersion}
         />
 
         {mobileOpen && (
@@ -900,21 +969,21 @@ export default function App() {
               >
                 <button
                   type="button"
-                  className={uiVersion === "v2" ? "is-active" : ""}
-                  aria-pressed={uiVersion === "v2"}
-                  title="V2 — workbench design"
-                  onClick={() => handleSetUiVersion("v2")}
+                  className={uiVersion === "frost" ? "is-active" : ""}
+                  aria-pressed={uiVersion === "frost"}
+                  title="Frost — icy design"
+                  onClick={() => handleSetUiVersion("frost")}
                 >
-                  V2
+                  Frost
                 </button>
                 <button
                   type="button"
-                  className={uiVersion === "v1" ? "is-active" : ""}
-                  aria-pressed={uiVersion === "v1"}
-                  title="V1 — icy design"
-                  onClick={() => handleSetUiVersion("v1")}
+                  className={uiVersion === "ledger" ? "is-active" : ""}
+                  aria-pressed={uiVersion === "ledger"}
+                  title="Ledger — workbench design"
+                  onClick={() => handleSetUiVersion("ledger")}
                 >
-                  V1
+                  Ledger
                 </button>
               </div>
               <button
