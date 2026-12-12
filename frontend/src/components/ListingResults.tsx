@@ -31,6 +31,7 @@ interface ListingResultsProps {
   details?: ProductDetails;
   currency?: string;
   onCurrencyChange?: (currency: string) => void;
+  uiVersion?: "v1" | "v2";
 }
 
 function cleanList(values: string[]): string[] {
@@ -272,6 +273,7 @@ export function ListingResults({
   details,
   currency = "USD",
   onCurrencyChange,
+  uiVersion = "v2",
 }: ListingResultsProps) {
   const [draft, setDraft] = useState<ProductListing>(() => ({
     ...listing,
@@ -529,6 +531,7 @@ export function ListingResults({
           type: "PIXLIST_SEND_LISTING",
           platform: exportPlatform === "generic" ? "olx" : exportPlatform,
           detectedKey: detectedKey || "",
+          uiVersion,
           listing: { ...draft, suggestedPrice: formatPrice(draft.suggestedPrice) },
           brand: details?.brand?.trim() || "",
           photos,
@@ -539,7 +542,7 @@ export function ListingResults({
     } catch {
       toast("Could not prepare photos for autofill", "error");
     }
-  }, [draft, exportPlatform, imageSrcs]);
+  }, [draft, exportPlatform, imageSrcs, uiVersion]);
 
   // One-click fixes for common Health Check issues. Every fix only
   // rearranges information already in the draft/details — it never invents

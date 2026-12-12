@@ -266,6 +266,27 @@ export default function App() {
       return next;
     });
   }, []);
+
+  // Interface version: "v2" (workbench, default) or "v1" (icy). The inline
+  // script in index.html sets data-ui before first paint; this state mirrors
+  // it for React (Dashboard hero) and the topbar toggle. Storage failures
+  // fall back to session-only.
+  const [uiVersion, setUiVersion] = useState<"v1" | "v2">(() => {
+    const initial =
+      document.documentElement.dataset.ui === "v1" ? "v1" : "v2";
+    document.documentElement.dataset.ui = initial;
+    return initial;
+  });
+
+  const handleSetUiVersion = useCallback((next: "v1" | "v2") => {
+    document.documentElement.dataset.ui = next;
+    try {
+      window.localStorage.setItem("pixlist-ui-version", next);
+    } catch {
+      /* session-only fallback */
+    }
+    setUiVersion(next);
+  }, []);
   const [currencyPref, setCurrencyPref] = useState<string | null>(() => {
     try {
       return window.localStorage.getItem("pixlist-currency");
@@ -872,6 +893,30 @@ export default function App() {
             </div>
 
             <div className="topbar-actions">
+              <div
+                className="ui-version-toggle"
+                role="group"
+                aria-label="Interface version"
+              >
+                <button
+                  type="button"
+                  className={uiVersion === "v2" ? "is-active" : ""}
+                  aria-pressed={uiVersion === "v2"}
+                  title="V2 — workbench design"
+                  onClick={() => handleSetUiVersion("v2")}
+                >
+                  V2
+                </button>
+                <button
+                  type="button"
+                  className={uiVersion === "v1" ? "is-active" : ""}
+                  aria-pressed={uiVersion === "v1"}
+                  title="V1 — icy design"
+                  onClick={() => handleSetUiVersion("v1")}
+                >
+                  V1
+                </button>
+              </div>
               <button
                 type="button"
                 className="icon-btn"
@@ -994,7 +1039,7 @@ export default function App() {
                     generatedAt={generation.generatedAt}
                     details={details}
                     currency={effectiveCurrency}
-                    onCurrencyChange={handleCurrencyChange} detectedKey={detectedKey}
+                    onCurrencyChange={handleCurrencyChange} detectedKey={detectedKey} uiVersion={uiVersion}
                   />
                 </motion.div>
               )}
@@ -1020,7 +1065,7 @@ export default function App() {
                     generatedAt={generation.previous.generatedAt}
                     details={details}
                     currency={effectiveCurrency}
-                    onCurrencyChange={handleCurrencyChange} detectedKey={detectedKey}
+                    onCurrencyChange={handleCurrencyChange} detectedKey={detectedKey} uiVersion={uiVersion}
                   />
                 </motion.div>
               )}
@@ -1038,6 +1083,7 @@ export default function App() {
                 onViewHistory={() => handleNavigate("history")}
                 exportTimings={exportTimings}
                 onRetryConfig={refreshStatus}
+                uiVersion={uiVersion}
               />
             </div>
 

@@ -1,0 +1,143 @@
+/* ===========================================================================
+   Shared scale tokens + V1 mirrors of the JOB1 size trims + theme fade.
+   Loaded between index.css (V1 icy base) and workbench.css (V2, scoped
+   under html[data-ui="v2"]). Small text floor stays 13px everywhere.
+   =========================================================================== */
+
+:root {
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 24px;
+  --sp-6: 32px;
+
+  --fs-hero: clamp(30px, 3.4vw, 47px);
+  --fs-h1: 32px;
+  --fs-h2: 27px;
+  --fs-h3: 21px;
+  --fs-title-sm: 18px;
+  --fs-lg: 16px;
+  --fs-body: 15px;
+  --fs-sm: 14px;
+  --fs-xs: 13px;
+}
+
+/* Fade between V1/V2 paint (under 300ms, colour-only: no layout jump) */
+body,
+.sidebar,
+.topbar,
+.hero-landing,
+.page-banner,
+.preview-card,
+.editor-card,
+.health-panel,
+.history-card,
+.landing-step,
+.panel,
+.studio-stage,
+.studio-rail,
+.overview-strip {
+  transition:
+    background-color 0.25s ease,
+    border-color 0.25s ease,
+    color 0.25s ease;
+}
+
+/* JOB1 trims mirrored for V1 (icy base sizes were larger) */
+html[data-ui="v1"] .hero-title {
+  font-size: clamp(24px, 3.3vw, 37px);
+}
+
+html[data-ui="v1"] .hero-landing {
+  padding: 26px 28px;
+}
+
+html[data-ui="v1"] .hero-aside {
+  padding: 18px;
+}
+
+html[data-ui="v1"] .topbar {
+  padding: 14px 24px 12px;
+}
+
+html[data-ui="v1"] .page-title {
+  font-size: var(--fs-h2);
+}
+
+html[data-ui="v1"] .page-banner-copy h1 {
+  font-size: 29px;
+}
+
+html[data-ui="v1"] .health-title {
+  font-size: 20px;
+}
+
+html[data-ui="v1"] .btn {
+  padding: 8px 14px;
+}
+
+html[data-ui="v1"] .btn-lg {
+  padding: 12px 22px;
+}
+
+html[data-ui="v1"] .btn-sm {
+  padding: 7px 12px;
+}
+
+html[data-ui="v1"] .sidebar {
+  padding: 16px 12px 14px;
+}
+
+html[data-ui="v1"] .brand {
+  padding-bottom: 14px;
+}
+
+html[data-ui="v1"] .landing-step {
+  padding: 18px 20px;
+}
+
+html[data-ui="v1"] .page-content {
+  padding-top: 20px;
+}
+
+/* V1/V2 switcher (top bar) */
+.ui-version-toggle {
+  display: inline-flex;
+  border: 1.5px solid var(--ink);
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--surface);
+}
+
+.ui-version-toggle button {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: var(--fs-xs);
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  padding: 7px 11px;
+  color: var(--ink-3);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  line-height: 1.2;
+}
+
+.ui-version-toggle button.is-active {
+  background: var(--accent-strong, #a82e14);
+  color: #ffffff;
+}
+
+html[data-ui="v1"] .ui-version-toggle {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.35);
+}
+
+html[data-ui="v1"] .ui-version-toggle button {
+  color: rgba(255, 255, 255, 0.75);
+}
+
+html[data-ui="v1"] .ui-version-toggle button.is-active {
+  background: #2f6bff;
+  color: #ffffff;
+}

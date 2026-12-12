@@ -4,13 +4,19 @@
     <meta charset="utf-8" />
     <style>
       body { font-family: "Segoe UI", system-ui, sans-serif; width: 300px; margin: 0; padding: 12px; color: #14161f; }
-      h1 { font-size: 14px; margin: 0 0 8px; }
-      .draft { background: #eef2ff; border: 1px solid #ccd9ff; border-radius: 8px; padding: 8px 10px; font-size: 12px; margin-bottom: 10px; }
-      .draft strong { display: block; font-size: 13px; margin-bottom: 2px; }
-      button { width: 100%; padding: 9px 10px; border: 0; border-radius: 8px; background: #2f6bff; color: #fff; font-weight: 700; font-size: 13px; cursor: pointer; }
+      h1 { font-size: 15px; margin: 0 0 8px; }
+      .draft { background: #eef2ff; border: 1px solid #ccd9ff; border-radius: 8px; padding: 8px 10px; font-size: 13px; margin-bottom: 10px; }
+      .draft strong { display: block; font-size: 14px; margin-bottom: 2px; }
+      button { width: 100%; padding: 9px 10px; border: 0; border-radius: 8px; background: #2f6bff; color: #fff; font-weight: 700; font-size: 14px; cursor: pointer; }
       button:hover { background: #1f56e8; }
-      .status { font-size: 12px; line-height: 1.45; margin-top: 10px; white-space: pre-wrap; }
-      .note { font-size: 11px; color: #6a6f78; margin-top: 10px; line-height: 1.45; }
+      .status { font-size: 13px; line-height: 1.45; margin-top: 10px; white-space: pre-wrap; }
+      .note { font-size: 13px; color: #6a6f78; margin-top: 10px; line-height: 1.45; }
+      /* V2 workbench popup (matches the app's V2 when the draft was sent in V2) */
+      html[data-ui="v2"] body { background: #161310; color: #f4efe3; }
+      html[data-ui="v2"] .draft { background: #221e19; border: 1.5px solid #f4efe3; color: #e8e0cc; }
+      html[data-ui="v2"] button { background: #c93a1b; border: 1.5px solid #f4efe3; }
+      html[data-ui="v2"] button:hover { background: #a82e14; }
+      html[data-ui="v2"] .note { color: #cabfa5; }
     </style>
   </head>
   <body>

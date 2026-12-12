@@ -13,9 +13,13 @@ import {
   Timer,
   Upload,
 } from "lucide-react";
+import { lazy, Suspense } from "react";
 import { BASE_URL } from "../api";
 import { formatPrice } from "../price";
 import type { ConfigResponse, SessionListing } from "../types";
+
+// V1-only 3D hero: loaded (with three.js) only while V1 is active.
+const HeroScene = lazy(() => import("./HeroScene"));
 
 interface DashboardProps {
   config: ConfigResponse | null;
@@ -28,6 +32,7 @@ interface DashboardProps {
   onOpenListing: (item: SessionListing) => void;
   onViewHistory: () => void;
   onRetryConfig: () => void;
+  uiVersion?: "v1" | "v2";
 }
 
 function hostOf(url: string): string {
@@ -56,6 +61,7 @@ export function Dashboard({
   onOpenListing,
   onViewHistory,
   onRetryConfig,
+  uiVersion = "v2",
 }: DashboardProps) {
   const backendValue =
     backendOnline === null
@@ -113,6 +119,17 @@ export function Dashboard({
   return (
     <div className="dashboard-view">
       <section className="hero hero-landing">
+        {uiVersion === "v1" && (
+          <Suspense
+            fallback={
+              <div className="hero-scene" aria-hidden="true">
+                <div className="hero-scene-gradient" />
+              </div>
+            }
+          >
+            <HeroScene />
+          </Suspense>
+        )}
         <div className="hero-main">
           <div className="hero-eyebrow">
             <span className="brand-word">Pixlist</span> · Product studio
@@ -148,34 +165,85 @@ export function Dashboard({
           </div>
         </div>
 
-        <aside
-          className="hero-board"
-          aria-label="Example: one photo becomes a finished listing"
-        >
-          <figure className="hero-photo">
-            <img
-              src="/hero-product.jpg"
-              alt="A seller's product photo — a Dell gaming laptop"
-            />
-            <figcaption>1 · Your photo</figcaption>
-          </figure>
-          <div className="hero-arrow" aria-hidden="true">
-            <ArrowRight size={30} strokeWidth={2.4} />
-          </div>
-          <div className="hero-listing-card">
-            <span className="hero-card-kicker">2 · Finished listing</span>
-            <h3>Dell gaming laptop, red backlit keyboard</h3>
-            <p>
-              Title, description, features and tags drafted from the photo —
-              nothing invented.
-            </p>
-            <div className="hero-card-foot">
-              <span className="price-tag">₹35,000 – ₹55,000</span>
-              <span className="health-badge">Health 94/100</span>
+        {uiVersion === "v1" ? (
+          <aside className="hero-aside" aria-hidden>
+            <div className="hero-aside-top">
+              <span className="hero-aside-kicker">A complete first draft</span>
+              <span className="hero-aside-badge">Editable</span>
             </div>
-          </div>
-        </aside>
+            <div className="hero-aside-list">
+              <div className="hero-aside-item">
+                <span className="hero-aside-num">1</span>Title
+              </div>
+              <div className="hero-aside-item">
+                <span className="hero-aside-num">2</span>Description
+              </div>
+              <div className="hero-aside-item">
+                <span className="hero-aside-num">3</span>Features
+              </div>
+              <div className="hero-aside-item">
+                <span className="hero-aside-num">4</span>Tags
+              </div>
+              <div className="hero-aside-item">
+                <span className="hero-aside-num">5</span>Price estimate
+              </div>
+            </div>
+            <div className="hero-aside-foot">
+              <span className="hero-aside-foot-dot" />
+              Refine every field before export
+            </div>
+          </aside>
+        ) : (
+          <aside
+            className="hero-board"
+            aria-label="Example: one photo becomes a finished listing"
+          >
+            <figure className="hero-photo">
+              <img
+                src="/hero-product.jpg"
+                alt="A seller's product photo — a Dell gaming laptop"
+              />
+              <figcaption>1 · Your photo</figcaption>
+            </figure>
+            <div className="hero-arrow" aria-hidden="true">
+              <ArrowRight size={30} strokeWidth={2.4} />
+            </div>
+            <div className="hero-listing-card">
+              <span className="hero-card-kicker">2 · Finished listing</span>
+              <h3>Dell gaming laptop, red backlit keyboard</h3>
+              <p>
+                Title, description, features and tags drafted from the photo —
+                nothing invented.
+              </p>
+              <div className="hero-card-foot">
+                <span className="price-tag">₹35,000 – ₹55,000</span>
+                <span className="health-badge">Health 94/100</span>
+              </div>
+            </div>
+          </aside>
+        )}
       </section>
+
+      {uiVersion === "v1" && (
+        <div className="marquee" aria-hidden="true">
+          <div className="marquee-track">
+            {[0, 1].map((copy) => (
+              <span className="marquee-group" key={copy}>
+                {["Upload", "Generate", "Refine", "Export", "Pixlist"].map(
+                  (word, index) => (
+                    <span className="marquee-item" key={word}>
+                      <span className={index % 2 ? "marquee-outline" : ""}>
+                        {word}
+                      </span>
+                      <span className="marquee-sep">✦</span>
+                    </span>
+                  ),
+                )}
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
 
       <section className="landing-steps" aria-label="How Pixlist works">
         <article className="landing-step" data-reveal="true">

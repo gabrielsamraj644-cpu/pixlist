@@ -6,6 +6,19 @@
     <link rel="apple-touch-icon" href="/pixlist-icon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#ffffff" />
+    <script>
+      try {
+        var ui = new URLSearchParams(location.search).get("ui");
+        document.documentElement.dataset.ui =
+          ui === "v1" || ui === "v2"
+            ? ui
+            : localStorage.getItem("pixlist-ui-version") === "v1"
+              ? "v1"
+              : "v2";
+      } catch (e) {
+        document.documentElement.dataset.ui = "v2";
+      }
+    </script>
     <title>Pixlist — Create product listings from photos</title>
     <meta
       name="description"
