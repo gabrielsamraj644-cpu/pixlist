@@ -359,8 +359,8 @@ html[data-ui="frost"][data-theme="light"] .wordmark-name {
 }
 
 html[data-ui="ledger"] .wordmark-name {
-  font-family: Georgia, "Times New Roman", Times, serif;
-  letter-spacing: 0;
+  font-family: "Plus Jakarta Sans", Inter, "Segoe UI", sans-serif;
+  letter-spacing: -0.02em;
 }
 
 .wordmark-sub {

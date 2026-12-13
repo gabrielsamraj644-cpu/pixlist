@@ -168,63 +168,33 @@ export function Dashboard({
           </div>
         </div>
 
-        {uiVersion === "frost" ? (
-          <aside className="hero-aside" aria-hidden>
-            <div className="hero-aside-top">
-              <span className="hero-aside-kicker">A complete first draft</span>
-              <span className="hero-aside-badge">Editable</span>
+        <aside className="hero-aside" aria-hidden>
+          <div className="hero-aside-top">
+            <span className="hero-aside-kicker">A complete first draft</span>
+            <span className="hero-aside-badge">Editable</span>
+          </div>
+          <div className="hero-aside-list">
+            <div className="hero-aside-item">
+              <span className="hero-aside-num">1</span>Title
             </div>
-            <div className="hero-aside-list">
-              <div className="hero-aside-item">
-                <span className="hero-aside-num">1</span>Title
-              </div>
-              <div className="hero-aside-item">
-                <span className="hero-aside-num">2</span>Description
-              </div>
-              <div className="hero-aside-item">
-                <span className="hero-aside-num">3</span>Features
-              </div>
-              <div className="hero-aside-item">
-                <span className="hero-aside-num">4</span>Tags
-              </div>
-              <div className="hero-aside-item">
-                <span className="hero-aside-num">5</span>Price estimate
-              </div>
+            <div className="hero-aside-item">
+              <span className="hero-aside-num">2</span>Description
             </div>
-            <div className="hero-aside-foot">
-              <span className="hero-aside-foot-dot" />
-              Refine every field before export
+            <div className="hero-aside-item">
+              <span className="hero-aside-num">3</span>Features
             </div>
-          </aside>
-        ) : (
-          <aside
-            className="hero-board"
-            aria-label="Example: one photo becomes a finished listing"
-          >
-            <figure className="hero-photo">
-              <img
-                src="/hero-product.jpg"
-                alt="A seller's product photo — a Dell gaming laptop"
-              />
-              <figcaption>1 · Your photo</figcaption>
-            </figure>
-            <div className="hero-arrow" aria-hidden="true">
-              <ArrowRight size={30} strokeWidth={2.4} />
+            <div className="hero-aside-item">
+              <span className="hero-aside-num">4</span>Tags
             </div>
-            <div className="hero-listing-card">
-              <span className="hero-card-kicker">2 · Finished listing</span>
-              <h3>Dell gaming laptop, red backlit keyboard</h3>
-              <p>
-                Title, description, features and tags drafted from the photo —
-                nothing invented.
-              </p>
-              <div className="hero-card-foot">
-                <span className="price-tag">₹35,000 – ₹55,000</span>
-                <span className="health-badge">Health 94/100</span>
-              </div>
+            <div className="hero-aside-item">
+              <span className="hero-aside-num">5</span>Price estimate
             </div>
-          </aside>
-        )}
+          </div>
+          <div className="hero-aside-foot">
+            <span className="hero-aside-foot-dot" />
+            Refine every field before export
+          </div>
+        </aside>
       </section>
 
       {uiVersion === "frost" && (

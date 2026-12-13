@@ -1105,10 +1105,10 @@ export default function App() {
                   type="button"
                   className={uiVersion === "ledger" ? "is-active" : ""}
                   aria-pressed={uiVersion === "ledger"}
-                  title="Ledger — workbench design"
+                  title="Studio Light — daylight design"
                   onClick={() => handleSetUiVersion("ledger")}
                 >
-                  Ledger
+                  Studio Light
                 </button>
               </div>
               <button
