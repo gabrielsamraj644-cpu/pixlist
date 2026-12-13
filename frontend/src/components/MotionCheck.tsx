@@ -60,7 +60,7 @@ function GenHealth({ runKey }: { runKey: number }) {
 }
 
 export default function MotionCheck({
-  uiVersion = "ledger",
+  uiVersion = "frost",
 }: {
   uiVersion?: "frost" | "ledger";
 }) {

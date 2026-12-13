@@ -12,7 +12,7 @@ interface WordmarkProps {
 }
 
 export default function Wordmark({
-  uiVersion = "ledger",
+  uiVersion = "frost",
   variant = "stacked",
   size = "md",
   className = "",

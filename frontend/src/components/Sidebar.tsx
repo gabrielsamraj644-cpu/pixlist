@@ -76,7 +76,7 @@ export function Sidebar({
   backendOnline,
   config,
   historyCount,
-  uiVersion = "ledger",
+  uiVersion = "frost",
 }: SidebarProps) {
   const status = statusFor(backendOnline, config);
   const animatedHistoryCount = useCountUp(historyCount);

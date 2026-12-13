@@ -241,7 +241,7 @@ function whenAssetsReady(): Promise<void> {
 
 function initialUiVersion(): "frost" | "ledger" {
   const rawUi = document.documentElement.dataset.ui;
-  const initial = rawUi === "frost" || rawUi === "v1" ? "frost" : "ledger";
+  const initial = rawUi === "ledger" || rawUi === "v2" ? "ledger" : "frost";
   document.documentElement.dataset.ui = initial;
   return initial;
 }

@@ -18,7 +18,7 @@
             localStorage.getItem("pixlist-theme-version") ||
             localStorage.getItem("pixlist-ui-version");
         } catch (e) {}
-        document.documentElement.dataset.ui = names[ui] || names[stored] || "ledger";
+        document.documentElement.dataset.ui = names[ui] || names[stored] || "frost";
         var version = document.documentElement.dataset.ui;
         var bright = null;
         try {
@@ -33,8 +33,8 @@
               ? "light"
               : "dark";
       } catch (e) {
-        document.documentElement.dataset.ui = "ledger";
-        document.documentElement.dataset.theme = "light";
+        document.documentElement.dataset.ui = "frost";
+        document.documentElement.dataset.theme = "dark";
       }
     </script>
     <title>Pixlist — Create product listings from photos</title>

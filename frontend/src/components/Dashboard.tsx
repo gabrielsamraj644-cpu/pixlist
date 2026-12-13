@@ -63,7 +63,7 @@ export function Dashboard({
   onOpenListing,
   onViewHistory,
   onRetryConfig,
-  uiVersion = "ledger",
+  uiVersion = "frost",
 }: DashboardProps) {
   const backendValue =
     backendOnline === null

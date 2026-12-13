@@ -281,7 +281,7 @@ export function ListingResults({
   details,
   currency = "USD",
   onCurrencyChange,
-  uiVersion = "ledger",
+  uiVersion = "frost",
 }: ListingResultsProps) {
   const [draft, setDraft] = useState<ProductListing>(() => ({
     ...listing,

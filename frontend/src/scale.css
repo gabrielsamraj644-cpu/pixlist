@@ -348,9 +348,9 @@ html[data-ui] .history-card-actions {
 }
 
 html[data-ui="frost"] .wordmark-name {
-  font-family: "Inter", "Segoe UI", system-ui, sans-serif;
-  font-weight: 700;
-  letter-spacing: -0.02em;
+  font-family: var(--font-brand, "Pacifico", cursive);
+  font-weight: 400;
+  letter-spacing: 0;
   color: #ffffff;
 }
 
