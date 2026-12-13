@@ -1,275 +1,235 @@
 import { useEffect, useRef } from "react";
+import * as THREE from "three";
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 
-const VERTEX_SHADER = `
-  attribute vec2 a_position;
-  void main() {
-    gl_Position = vec4(a_position, 0.0, 1.0);
-  }
-`;
+function createSculptedCross(
+  material: THREE.Material,
+  armLength = 1.1,
+  radius = 0.24
+): THREE.Group {
+  const group = new THREE.Group();
+  const geo = new THREE.CapsuleGeometry(radius, armLength, 24, 48);
 
-const FRAGMENT_SHADER = `
-  precision highp float;
-  uniform vec2 u_resolution;
-  uniform float u_time;
-  uniform vec2 u_mouse;
-  uniform float u_scroll;
+  const axisY = new THREE.Mesh(geo, material);
+  const axisX = new THREE.Mesh(geo, material);
+  axisX.rotation.z = Math.PI / 2;
+  const axisZ = new THREE.Mesh(geo, material);
+  axisZ.rotation.x = Math.PI / 2;
 
-  mat2 rot(float a) {
-    float c = cos(a);
-    float s = sin(a);
-    return mat2(c, -s, s, c);
-  }
+  group.add(axisY, axisX, axisZ);
+  return group;
+}
 
-  float smin(float a, float b, float k) {
-    float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0);
-    return mix(b, a, h) - k * h * (1.0 - h);
-  }
-
-  float sdRoundBox(vec3 p, vec3 b, float r) {
-    vec3 q = abs(p) - b;
-    return length(max(q, 0.0)) + min(max(q.x, max(q.y, q.z)), 0.0) - r;
-  }
-
-  // Sculptural 3D rounded jack/cross like Lusion's studio forms
-  float sdCross(vec3 p, float arm, float thick, float r) {
-    float bx = sdRoundBox(p, vec3(arm, thick, thick), r);
-    float by = sdRoundBox(p, vec3(thick, arm, thick), r);
-    float bz = sdRoundBox(p, vec3(thick, thick, arm), r);
-    return smin(smin(bx, by, 0.08), bz, 0.08);
-  }
-
-  vec2 opU(vec2 d1, vec2 d2) {
-    return (d1.x < d2.x) ? d1 : d2;
-  }
-
-  vec2 mapScene(vec3 p) {
-    float t = u_time * 0.45;
-    vec2 m = (u_mouse - 0.5) * 2.0;
-
-    // Gentle camera-relative scroll & cursor parallax
-    p.y += (u_scroll - 0.5) * 0.6;
-    p.xz *= rot(m.x * 0.28);
-    p.yz *= rot(-m.y * 0.22);
-
-    // Scroll choreography: sculptures frame the hero at the top, part to
-    // the edges through the studio (calm negative space), sweep back in
-    // the archive. spread peaks mid-page and partially relaxes at the end.
-    float spread = smoothstep(0.15, 0.55, u_scroll) * (1.0 - smoothstep(0.65, 0.95, u_scroll) * 0.45);
-
-    vec2 res = vec2(100.0, -1.0);
-
-    // 1. Center-left glossy obsidian cross (mat 0.0) — parts left on scroll
-    vec3 p1 = p - vec3(-0.75, 0.15 + sin(t) * 0.12, 0.0);
-    p1.x += spread * 0.75;
-    p1.xy *= rot(t * 0.55 + 0.4 + u_scroll * 2.4);
-    p1.xz *= rot(t * 0.35);
-    res = opU(res, vec2(sdCross(p1, 0.52, 0.14, 0.09), 0.0));
-
-    // 2. Hero Electric Cobalt sculptural cross (mat 1.0) — parts right
-    vec3 p2 = p - vec3(0.42, -0.08 + cos(t * 0.9) * 0.14, 0.22);
-    p2.x -= spread * 0.85;
-    p2.xy *= rot(-t * 0.48 + 0.9 + u_scroll * 2.4);
-    p2.yz *= rot(t * 0.42);
-    res = opU(res, vec2(sdCross(p2, 0.56, 0.15, 0.1), 1.0));
-
-    // 3. Upper-right obsidian accent cross (mat 0.0) — drifts right, rotates
-    vec3 p3 = p - vec3(1.55, 0.68 + sin(t * 1.1 + 1.4) * 0.1, -0.55);
-    p3.x -= spread * 0.45;
-    p3.xz *= rot(t * 0.6 + u_scroll * 2.4);
-    p3.xy *= rot(-t * 0.3);
-    res = opU(res, vec2(sdCross(p3, 0.38, 0.11, 0.07), 0.0));
-
-    // 4. Lower-left cobalt accent orb/pill (mat 1.0)
-    vec3 p4 = p - vec3(-1.45, -0.78 + cos(t * 0.8 + 2.0) * 0.12, -0.4);
-    p4.xy *= rot(t * 0.5);
-    p4.yz *= rot(0.6);
-    res = opU(res, vec2(sdRoundBox(p4, vec3(0.28, 0.12, 0.12), 0.14), 1.0));
-
-    // 5. Soft satin alabaster floating cross in depth (mat 2.0)
-    vec3 p5 = p - vec3(-0.08, 0.88 + sin(t * 0.7 + 0.5) * 0.09, -0.85);
-    p5.yz *= rot(t * 0.4);
-    p5.xz *= rot(-t * 0.5);
-    res = opU(res, vec2(sdCross(p5, 0.4, 0.11, 0.08), 2.0));
-
-    return res;
-  }
-
-  vec3 calcNormal(vec3 p) {
-    vec2 e = vec2(0.0025, 0.0);
-    return normalize(vec3(
-      mapScene(p + e.xyy).x - mapScene(p - e.xyy).x,
-      mapScene(p + e.yxy).x - mapScene(p - e.yxy).x,
-      mapScene(p + e.yyx).x - mapScene(p - e.yyx).x
-    ));
-  }
-
-  void main() {
-    vec2 uv = (gl_FragCoord.xy - 0.5 * u_resolution.xy) / max(u_resolution.y, 1.0);
-
-    // Clean matte studio alabaster backdrop (#ECEEF2) with soft center light
-    vec3 bgBase = vec3(0.925, 0.933, 0.949);
-    vec3 bgEdge = vec3(0.878, 0.886, 0.910);
-    vec3 col = mix(bgBase, bgEdge, smoothstep(0.15, 1.15, length(uv)));
-
-    vec3 ro = vec3(0.0, 0.0, 4.1);
-    vec3 rd = normalize(vec3(uv, -1.65));
-
-    float t = 0.0;
-    float matId = -1.0;
-
-    for (int i = 0; i < 48; i++) {
-      vec3 p = ro + rd * t;
-      vec2 h = mapScene(p);
-      if (h.x < 0.002) {
-        matId = h.y;
-        break;
-      }
-      t += h.x;
-      if (t > 10.0) break;
-    }
-
-    if (matId >= 0.0) {
-      vec3 p = ro + rd * t;
-      vec3 N = calcNormal(p);
-      vec3 V = -rd;
-
-      // 3-point softbox studio lighting
-      vec3 L1 = normalize(vec3(-0.6, 0.85, 0.7));
-      vec3 L2 = normalize(vec3(0.8, -0.35, 0.5));
-      vec3 H1 = normalize(L1 + V);
-
-      float diff1 = max(dot(N, L1), 0.0);
-      float diff2 = max(dot(N, L2), 0.0);
-      float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.0);
-      float spec = pow(max(dot(N, H1), 0.0), 42.0);
-
-      vec3 albedo = vec3(0.08, 0.085, 0.10); // Glossy obsidian charcoal
-      if (matId > 0.5 && matId < 1.5) {
-        albedo = vec3(0.10, 0.22, 0.98);     // Lusion Electric Cobalt (#1A38FA)
-      } else if (matId >= 1.5) {
-        albedo = vec3(0.95, 0.96, 0.98);     // Satin pearl white
-      }
-
-      vec3 ambient = albedo * 0.42 + bgBase * 0.16;
-      vec3 objCol = ambient + albedo * (diff1 * 0.82 + diff2 * 0.25);
-      objCol += vec3(1.0) * spec * (matId > 1.5 ? 0.35 : 0.75);
-      objCol = mix(objCol, bgBase, fresnel * 0.32);
-
-      // Subtle atmospheric blend at edges
-      col = mix(objCol, col, smoothstep(5.5, 9.5, t));
-    }
-
-    gl_FragColor = vec4(col, 1.0);
-  }
-`;
-
-export function LusionSculptureCanvas({ scrollProgress = 0 }: { scrollProgress?: number }) {
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const scrollRef = useRef(scrollProgress);
+export function LusionSculptureCanvas() {
+  const mountRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    scrollRef.current = scrollProgress;
-  }, [scrollProgress]);
+    const container = mountRef.current;
+    if (!container) return;
 
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const gl = canvas.getContext("webgl", { alpha: false, antialias: true });
-    if (!gl) return;
+    const reduced = window.matchMedia(
+      "(prefers-reduced-motion: reduce)"
+    ).matches;
 
-    const compileShader = (type: number, source: string) => {
-      const shader = gl.createShader(type);
-      if (!shader) return null;
-      gl.shaderSource(shader, source);
-      gl.compileShader(shader);
-      if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
-        gl.deleteShader(shader);
-        return null;
-      }
-      return shader;
-    };
+    const scene = new THREE.Scene();
 
-    const vs = compileShader(gl.VERTEX_SHADER, VERTEX_SHADER);
-    const fs = compileShader(gl.FRAGMENT_SHADER, FRAGMENT_SHADER);
-    if (!vs || !fs) return;
+    const camera = new THREE.PerspectiveCamera(
+      34,
+      window.innerWidth / window.innerHeight,
+      0.1,
+      50
+    );
+    camera.position.set(0, 0, 8.2);
 
-    const program = gl.createProgram();
-    if (!program) return;
-    gl.attachShader(program, vs);
-    gl.attachShader(program, fs);
-    gl.linkProgram(program);
-    gl.useProgram(program);
+    const renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      alpha: true,
+      powerPreference: "high-performance",
+    });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.15;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    container.appendChild(renderer.domElement);
 
-    const buffer = gl.createBuffer();
-    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-    gl.bufferData(
-      gl.ARRAY_BUFFER,
-      new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]),
-      gl.STATIC_DRAW
+    // Real Cinema4D-style studio softbox reflections via PMREM RoomEnvironment
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const envTarget = pmrem.fromScene(new RoomEnvironment(), 0.04);
+    scene.environment = envTarget.texture;
+
+    // 3-point studio lighting
+    const keyLight = new THREE.DirectionalLight(0xffffff, 1.8);
+    keyLight.position.set(-4, 6, 5);
+    scene.add(keyLight);
+
+    const rimLight = new THREE.DirectionalLight(0xdbeafe, 1.2);
+    rimLight.position.set(5, -3, 3);
+    scene.add(rimLight);
+
+    const cobaltFill = new THREE.PointLight(0x1a38fa, 2.2, 16);
+    cobaltFill.position.set(2.5, 0.5, 4);
+    scene.add(cobaltFill);
+
+    // Flagship PBR Clearcoat Materials
+    const obsidianMat = new THREE.MeshPhysicalMaterial({
+      color: 0x121318,
+      roughness: 0.14,
+      metalness: 0.18,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.06,
+      envMapIntensity: 1.45,
+    });
+
+    const cobaltMat = new THREE.MeshPhysicalMaterial({
+      color: 0x1a38fa,
+      roughness: 0.16,
+      metalness: 0.1,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.07,
+      envMapIntensity: 1.4,
+    });
+
+    const pearlMat = new THREE.MeshPhysicalMaterial({
+      color: 0xf4f5f8,
+      roughness: 0.22,
+      metalness: 0.04,
+      clearcoat: 0.7,
+      clearcoatRoughness: 0.14,
+      envMapIntensity: 1.1,
+    });
+
+    const rootGroup = new THREE.Group();
+    scene.add(rootGroup);
+
+    // Sculptural cluster matching Lusion's composition
+    const heroCobalt = createSculptedCross(cobaltMat, 1.15, 0.27);
+    heroCobalt.position.set(1.35, -0.15, 0.35);
+
+    const heroObsidian = createSculptedCross(obsidianMat, 1.05, 0.25);
+    heroObsidian.position.set(-1.75, 0.35, -0.1);
+
+    const topRightObsidian = createSculptedCross(obsidianMat, 0.75, 0.19);
+    topRightObsidian.position.set(3.15, 1.55, -1.1);
+
+    const bottomLeftCobalt = new THREE.Mesh(
+      new THREE.CapsuleGeometry(0.26, 0.85, 24, 48),
+      cobaltMat
+    );
+    bottomLeftCobalt.position.set(-2.95, -1.65, -0.7);
+
+    const rearPearl = createSculptedCross(pearlMat, 0.85, 0.22);
+    rearPearl.position.set(-0.1, 1.75, -1.5);
+
+    rootGroup.add(
+      heroCobalt,
+      heroObsidian,
+      topRightObsidian,
+      bottomLeftCobalt,
+      rearPearl
     );
 
-    const posLoc = gl.getAttribLocation(program, "a_position");
-    gl.enableVertexAttribArray(posLoc);
-    gl.vertexAttribPointer(posLoc, 2, gl.FLOAT, false, 0, 0);
+    const mouse = { tx: 0, ty: 0, cx: 0, cy: 0 };
+    let smoothScroll = 0;
 
-    const resLoc = gl.getUniformLocation(program, "u_resolution");
-    const timeLoc = gl.getUniformLocation(program, "u_time");
-    const mouseLoc = gl.getUniformLocation(program, "u_mouse");
-    const scrollLoc = gl.getUniformLocation(program, "u_scroll");
-
-    const targetMouse = { x: 0.5, y: 0.5 };
-    const currentMouse = { x: 0.5, y: 0.5 };
-
-    const handleResize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.25);
-      canvas.width = Math.floor(window.innerWidth * dpr);
-      canvas.height = Math.floor(window.innerHeight * dpr);
-      gl.viewport(0, 0, canvas.width, canvas.height);
+    const onMouseMove = (e: MouseEvent) => {
+      mouse.tx = (e.clientX / window.innerWidth) * 2 - 1;
+      mouse.ty = -(e.clientY / window.innerHeight) * 2 + 1;
     };
 
-    const handleMouseMove = (e: MouseEvent) => {
-      targetMouse.x = e.clientX / window.innerWidth;
-      targetMouse.y = 1.0 - e.clientY / window.innerHeight;
+    const onResize = () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
     };
 
-    handleResize();
-    window.addEventListener("resize", handleResize);
-    window.addEventListener("mousemove", handleMouseMove, { passive: true });
+    window.addEventListener("mousemove", onMouseMove, { passive: true });
+    window.addEventListener("resize", onResize);
 
     let rafId = 0;
-    const start = performance.now();
+    const clock = new THREE.Clock();
 
-    const render = (now: number) => {
-      currentMouse.x += (targetMouse.x - currentMouse.x) * 0.06;
-      currentMouse.y += (targetMouse.y - currentMouse.y) * 0.06;
+    const animate = () => {
+      const t = clock.getElapsedTime();
 
-      gl.uniform2f(resLoc, canvas.width, canvas.height);
-      gl.uniform1f(timeLoc, (now - start) * 0.001);
-      gl.uniform2f(mouseLoc, currentMouse.x, currentMouse.y);
-      gl.uniform1f(scrollLoc, scrollRef.current);
+      // Read native scroll directly (zero React re-renders!)
+      const maxScroll = Math.max(
+        1,
+        document.documentElement.scrollHeight - window.innerHeight
+      );
+      const targetScroll = Math.min(1, Math.max(0, window.scrollY / maxScroll));
+      smoothScroll += (targetScroll - smoothScroll) * 0.08;
 
-      gl.drawArrays(gl.TRIANGLES, 0, 6);
-      rafId = requestAnimationFrame(render);
+      mouse.cx += (mouse.tx - mouse.cx) * 0.05;
+      mouse.cy += (mouse.ty - mouse.cy) * 0.05;
+
+      // Subtle camera parallax
+      camera.position.x = mouse.cx * 0.45;
+      camera.position.y = mouse.cy * 0.35;
+      camera.lookAt(0, 0, 0);
+
+      // Part sculptures cleanly outward during Stage 02 (middle of page) so forms stay clear
+      const studioSpread = Math.sin(smoothScroll * Math.PI);
+
+      heroCobalt.position.x = 1.35 + studioSpread * 2.2;
+      heroCobalt.position.y = -0.15 + Math.cos(t * 0.7) * 0.16 - smoothScroll * 0.5;
+      heroCobalt.rotation.set(t * 0.28 + smoothScroll * 2.1, t * 0.36, 0.4);
+
+      heroObsidian.position.x = -1.75 - studioSpread * 2.1;
+      heroObsidian.position.y = 0.35 + Math.sin(t * 0.8) * 0.15 + smoothScroll * 0.4;
+      heroObsidian.rotation.set(-t * 0.24, t * 0.32 + smoothScroll * 1.8, -0.35);
+
+      topRightObsidian.position.x = 3.15 + studioSpread * 1.1;
+      topRightObsidian.position.y = 1.55 + Math.sin(t * 0.9 + 1.2) * 0.12;
+      topRightObsidian.rotation.set(t * 0.35, -t * 0.25, t * 0.15);
+
+      bottomLeftCobalt.position.x = -2.95 - studioSpread * 1.0;
+      bottomLeftCobalt.position.y = -1.65 + Math.cos(t * 0.75 + 0.8) * 0.14;
+      bottomLeftCobalt.rotation.set(0.7, t * 0.3, t * 0.45 + smoothScroll * 1.5);
+
+      rearPearl.position.y = 1.75 + Math.sin(t * 0.6 + 2.0) * 0.12 - smoothScroll * 0.9;
+      rearPearl.rotation.set(t * 0.2, -t * 0.25, 0.5);
+
+      renderer.render(scene, camera);
+      if (!reduced) rafId = requestAnimationFrame(animate);
     };
 
-    rafId = requestAnimationFrame(render);
+    // Reduced motion: one static studio frame, no animation loop.
+    if (reduced) {
+      animate();
+    } else {
+      rafId = requestAnimationFrame(animate);
+    }
 
     return () => {
       cancelAnimationFrame(rafId);
-      window.removeEventListener("resize", handleResize);
-      window.removeEventListener("mousemove", handleMouseMove);
-      gl.deleteProgram(program);
-      gl.deleteShader(vs);
-      gl.deleteShader(fs);
-      gl.deleteBuffer(buffer);
+      window.removeEventListener("mousemove", onMouseMove);
+      window.removeEventListener("resize", onResize);
+      envTarget.dispose();
+      pmrem.dispose();
+      rootGroup.traverse((obj) => {
+        if (obj instanceof THREE.Mesh) obj.geometry.dispose();
+      });
+      obsidianMat.dispose();
+      cobaltMat.dispose();
+      pearlMat.dispose();
+      renderer.dispose();
+      if (renderer.domElement.parentNode === container) {
+        container.removeChild(renderer.domElement);
+      }
     };
   }, []);
 
   return (
-    <canvas
-      ref={canvasRef}
+    <div
+      ref={mountRef}
       aria-hidden="true"
-      className="fixed inset-0 h-full w-full pointer-events-none z-0"
+      className="fixed inset-0 z-0 pointer-events-none"
+      style={{
+        background:
+          "radial-gradient(circle at 50% 42%, #F3F4F8 0%, #E6E8EF 100%)",
+      }}
     />
   );
 }

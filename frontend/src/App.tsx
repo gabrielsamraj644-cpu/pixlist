@@ -27,12 +27,14 @@ import MotionCheck from "./components/MotionCheck";
 import { LusionSculptureCanvas } from "./components/lusion/LusionSculptureCanvas";
 import {
   LusionPillButton,
-  LusionTiltSurface,
 } from "./components/lusion/LusionUI";
 import { KineticDecodeText } from "./components/lusion/LusionUI";
-import { useLusionScroll } from "./hooks/useLusionScroll";
+import { LusionMenu } from "./components/lusion/LusionMenu";
+import { formatPrice, parsePriceNumbers } from "./price";
 
-/** Tilt panel wrapper used only in Lusion mode (plain fragment otherwise). */
+/** Ceramic panel wrapper used only in Lusion mode (plain fragment
+ * otherwise). Deliberately NO mouse-tilt transforms: stable cards over the
+ * WebGL canvas keep compositing cheap and scrolling smooth. */
 function StagePanel({
   enabled,
   children,
@@ -41,9 +43,7 @@ function StagePanel({
   children: ReactNode;
 }) {
   return enabled ? (
-    <LusionTiltSurface className="lusion-stage-panel">
-      {children}
-    </LusionTiltSurface>
+    <div className="lusion-ceramic-card lusion-stage-panel">{children}</div>
   ) : (
     <Fragment>{children}</Fragment>
   );
@@ -293,10 +293,32 @@ export default function App() {
   const themeLoaderTimers = useRef<number[]>([]);
   const themeLoaderSeq = useRef(0);
   const [lusionMenuOpen, setLusionMenuOpen] = useState(false);
-  // Lusion inertial scroll (drives shader choreography + stage readout).
-  const { scrollProgress, activeStage, scrollToSection } = useLusionScroll(
-    uiVersion === "lusion",
-  );
+  // Lusion stage readout: IntersectionObserver only (no per-frame state;
+  // the Three.js canvas reads window.scrollY itself, zero re-renders).
+  const [activeStage, setActiveStage] = useState<0 | 1 | 2>(0);
+  useEffect(() => {
+    if (uiVersion !== "lusion") return;
+    const ids = ["lusion-hero", "lusion-studio", "lusion-archive"] as const;
+    // Center-band rootMargin instead of a plain 0.35 ratio threshold: the
+    // studio stage is taller than the viewport, so its intersection ratio
+    // can never reach 0.35. The band fires when a stage crosses mid-screen.
+    const io = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            const idx = ids.indexOf(entry.target.id as (typeof ids)[number]);
+            if (idx >= 0) setActiveStage(idx as 0 | 1 | 2);
+          }
+        });
+      },
+      { threshold: 0, rootMargin: "-40% 0px -40% 0px" },
+    );
+    ids.forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) io.observe(el);
+    });
+    return () => io.disconnect();
+  }, [uiVersion, view]);
 
   const handleSetUiVersion = useCallback((next: "frost" | "lusion") => {
     document.documentElement.dataset.ui = next;
@@ -844,33 +866,37 @@ export default function App() {
     [beginNavFade, view],
   );
 
-  // Lusion stage glides: switch view first if needed, then inertially
-  // scroll to the section (route swap lands ~150ms, loader gone ~480ms).
+  // Lusion stage navigation: native smooth scrollIntoView on click only
+  // (inertial cleanup: no wheel hijack, no continuous state updates).
   const glideToSection = useCallback(
-    (sectionId: string, targetView: AppView) => {
+    (sectionId: string) => {
       setLusionMenuOpen(false);
-      if (view === targetView) {
-        scrollToSection(sectionId);
+      const scroll = () =>
+        document
+          .getElementById(sectionId)
+          ?.scrollIntoView({ behavior: "smooth", block: "start" });
+      if (view === "history") {
+        handleNavigate("overview");
+        window.setTimeout(scroll, 500);
       } else {
-        handleNavigate(targetView);
-        window.setTimeout(() => scrollToSection(sectionId), 500);
+        scroll();
       }
     },
-    [handleNavigate, scrollToSection, view],
+    [handleNavigate, view],
   );
 
   const glideToHero = useCallback(
-    () => glideToSection("lusion-hero", "overview"),
+    () => glideToSection("lusion-hero"),
     [glideToSection],
   );
 
   const glideToStudio = useCallback(
-    () => glideToSection("lusion-studio", "studio"),
+    () => glideToSection("lusion-studio"),
     [glideToSection],
   );
 
   const glideToArchive = useCallback(
-    () => glideToSection("lusion-archive", "overview"),
+    () => glideToSection("lusion-archive"),
     [glideToSection],
   );
 
@@ -943,21 +969,36 @@ export default function App() {
       setView("studio");
       setMobileOpen(false);
       if (uiVersion === "lusion") {
-        // Lusion: glide up to the Create Studio stage; Frost keeps the
-        // editor jump exactly as before.
-        window.setTimeout(() => scrollToSection("lusion-studio"), 350);
+        // Lusion single page: glide to the Create Studio stage; Frost
+        // keeps the editor jump exactly as before.
+        window.setTimeout(() => {
+          document
+            .getElementById("lusion-studio")
+            ?.scrollIntoView({ behavior: "smooth", block: "start" });
+        }, 350);
       } else {
         scrollToEditor();
       }
     },
-    [scrollToEditor, scrollToSection, uiVersion],
+    [scrollToEditor, uiVersion],
   );
 
   const isStudio = view === "studio";
-  // Stage shown in the Lusion header readout / dot rail: view wins over
-  // raw scroll progress because Studio is its own view.
-  const effectiveStage: 0 | 1 | 2 =
-    view === "studio" ? 1 : view === "history" ? 2 : activeStage;
+  // Stage shown in the Lusion header readout / dot rail (IO-driven).
+  const effectiveStage: 0 | 1 | 2 = activeStage;
+  // Menu preview data (mirrors Dashboard's portfolio math).
+  const menuPortfolioValue = (() => {
+    const priced = history
+      .map((item) => parsePriceNumbers(item.listing.suggestedPrice))
+      .filter((numbers) => numbers.length > 0);
+    return priced.length
+      ? `₹${Math.round(
+          priced.reduce((sum, ns) => sum + Math.min(...ns), 0),
+        ).toLocaleString("en-IN")} – ₹${Math.round(
+          priced.reduce((sum, ns) => sum + Math.max(...ns), 0),
+        ).toLocaleString("en-IN")}`
+      : "—";
+  })();
   const canReset =
     Boolean(upload.files.length || upload.error) ||
     generation.state !== "idle";
@@ -975,12 +1016,145 @@ export default function App() {
     );
   }
 
+  // Studio stage content: rendered in its own view in Frost, and as the
+  // middle stage of the single-page Lusion stack (Dashboard slot) so
+  // Stage 02 is permanently mounted between hero and archive.
+  const studioContent = (
+    <>
+              <CrystalBanner
+                title="Create listing"
+                kinetic={uiVersion === "lusion"}
+              />
+
+              <section id="lusion-studio" className="lusion-studio-section">
+              <div className="studio-surface">
+                {uiVersion === "lusion" && (
+                  <div className="lusion-studio-head">
+                    <div>
+                      <span className="lusion-studio-index">02 / CREATE STUDIO</span>
+                      <h2 className="lusion-studio-title">Stage &amp; generate.</h2>
+                    </div>
+                    <span className="lusion-studio-status">
+                      OLX India · Facebook Marketplace
+                    </span>
+                  </div>
+                )}
+                <StagePanel enabled={uiVersion === "lusion"}>
+                <section
+                  className="studio-stage"
+                  aria-labelledby="image-stage-title"
+                >
+                  <div className="studio-stage-head">
+                    <div>
+                      <span className="studio-step">01 · Product photo</span>
+                      <h2 className="studio-stage-title" id="image-stage-title">
+                        Start with one clear photo
+                      </h2>
+                      <p className="studio-stage-sub">
+                        Natural light and a clean backdrop give the AI the best
+                        read.
+                      </p>
+                    </div>
+                    {!(uiVersion === "lusion" && !upload.ready) && (
+                      <span
+                        className={`chip${upload.ready ? " chip-accent" : ""}`}
+                      >
+                        {upload.ready ? "Ready" : "Required"}
+                      </span>
+                    )}
+                  </div>
+                  <div className="studio-stage-body">
+                    <UploadZone
+                      config={config}
+                      value={upload}
+                      onChange={handleUploadChange}
+                      disabled={isGenerating}
+                      uiVersion={uiVersion}
+                    />
+                  </div>
+                </section>
+                </StagePanel>
+
+                <StagePanel enabled={uiVersion === "lusion"}>
+                <GenerationPanel
+                  generation={generation}
+                  config={config}
+                  configLoading={configLoading}
+                  configError={configError}
+                  backendOnline={backendOnline}
+                  fileReady={upload.ready}
+                  details={details}
+                  onDetailsChange={handleDetailsChange}
+                  detectedKey={detectedKey}
+                  detectedFields={detectedFields}
+                  onLoadSampleWeak={handleLoadSampleWeak}
+                  onLoadDemoFallback={handleLoadDemoFallback}
+                  onGenerate={handleGenerate}
+                  onReview={scrollToEditor}
+                  onRetryConfig={refreshStatus}
+                  uiVersion={uiVersion}
+                />
+                </StagePanel>
+              </div>
+
+              {generation.state === "done" && (
+                <motion.div
+                  key={generation.generatedAt}
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.32, ease: [0.2, 0, 0, 1] }}
+                >
+                  <StagePanel enabled={uiVersion === "lusion"}>
+                  <ListingResults
+                    listing={generation.listing}
+                    imageSrcs={upload.previews}
+                    sample={generation.sample}
+                    demo={generation.demo}
+                    onExported={recordExport}
+                    generatedAt={generation.generatedAt}
+                    details={details}
+                    currency={effectiveCurrency}
+                    onCurrencyChange={handleCurrencyChange} detectedKey={detectedKey} uiVersion={uiVersion}
+                  />
+                  </StagePanel>
+                </motion.div>
+              )}
+
+              {generation.state === "error" && generation.previous && (
+                <motion.div
+                  key={`previous-${generation.previous.generatedAt}`}
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.32, ease: [0.2, 0, 0, 1] }}
+                >
+                  <div className="editor-stale-note" role="status">
+                    <span className="editor-stale-dot" aria-hidden />
+                    <span>
+                      Regeneration failed, so your previous draft is still shown
+                      below. Your details and edits were not discarded.
+                    </span>
+                  </div>
+                  <StagePanel enabled={uiVersion === "lusion"}>
+                  <ListingResults
+                    listing={generation.previous.listing}
+                    imageSrcs={upload.previews}
+                    onExported={recordExport}
+                    generatedAt={generation.previous.generatedAt}
+                    details={details}
+                    currency={effectiveCurrency}
+                    onCurrencyChange={handleCurrencyChange} detectedKey={detectedKey} uiVersion={uiVersion}
+                  />
+                  </StagePanel>
+                </motion.div>
+              )}
+            </section>
+    </>
+  );
+
   return (
     <MotionConfig reducedMotion="user">
     <ToastProvider>
-      {uiVersion === "lusion" && (
-        <LusionSculptureCanvas scrollProgress={scrollProgress} />
-      )}
+      {uiVersion === "lusion" && <LusionSculptureCanvas />}
       {uiVersion === "lusion" && (
         <div className="lusion-grain" aria-hidden="true" />
       )}
@@ -1093,37 +1267,28 @@ export default function App() {
             </button>
           </nav>
           {lusionMenuOpen && (
-            <div className="lusion-menu" role="dialog" aria-label="Menu">
-              <button
-                type="button"
-                className="lusion-menu-close"
-                onClick={() => setLusionMenuOpen(false)}
-                aria-label="Close menu"
-              >
-                ×
-              </button>
-              <button
-                type="button"
-                className="lusion-menu-link"
-                onClick={glideToHero}
-              >
-                01 Studio
-              </button>
-              <button
-                type="button"
-                className="lusion-menu-link"
-                onClick={glideToStudio}
-              >
-                02 Create Listing
-              </button>
-              <button
-                type="button"
-                className="lusion-menu-link"
-                onClick={glideToArchive}
-              >
-                03 Archive
-              </button>
-            </div>
+            <LusionMenu
+              onClose={() => setLusionMenuOpen(false)}
+              uiVersion={uiVersion}
+              onSetTheme={(next) => {
+                setLusionMenuOpen(false);
+                handleSetUiVersion(next);
+              }}
+              onNavigate={glideToSection}
+              portfolioValue={menuPortfolioValue}
+              draftsCount={history.length}
+              recent={history.slice(0, 3).map((item) => ({
+                id: item.id,
+                title: item.listing.productName || "Untitled product",
+                price: formatPrice(item.listing.suggestedPrice) || "No price",
+                image: item.imageSrcs[0],
+              }))}
+              onOpenRecent={(id) => {
+                const item = history.find((entry) => entry.id === id);
+                setLusionMenuOpen(false);
+                if (item) handleOpenSession(item);
+              }}
+            />
           )}
         </>
       )}
@@ -1263,136 +1428,22 @@ export default function App() {
             </div>
           </header>
 
-          <main className="page-content">
-            <div hidden={view !== "studio"}>
-              <CrystalBanner
-                title="Create listing"
-                kinetic={uiVersion === "lusion"}
-              />
+          <main
+            className={
+              uiVersion === "lusion" ? "page-content lusion-main" : "page-content"
+            }
+          >
+            {uiVersion === "frost" && (
+              <div hidden={view !== "studio"}>{studioContent}</div>
+            )}
 
-              <div className="studio-surface" id="lusion-studio">
-                {uiVersion === "lusion" && (
-                  <div className="lusion-studio-head">
-                    <div>
-                      <span className="lusion-studio-index">02 / CREATE STUDIO</span>
-                      <h2 className="lusion-studio-title">Stage &amp; generate.</h2>
-                    </div>
-                    <span className="lusion-studio-status">
-                      OLX India · Facebook Marketplace
-                    </span>
-                  </div>
-                )}
-                <StagePanel enabled={uiVersion === "lusion"}>
-                <section
-                  className="studio-stage"
-                  aria-labelledby="image-stage-title"
-                >
-                  <div className="studio-stage-head">
-                    <div>
-                      <span className="studio-step">01 · Product photo</span>
-                      <h2 className="studio-stage-title" id="image-stage-title">
-                        Start with one clear photo
-                      </h2>
-                      <p className="studio-stage-sub">
-                        Natural light and a clean backdrop give the AI the best
-                        read.
-                      </p>
-                    </div>
-                    {!(uiVersion === "lusion" && !upload.ready) && (
-                      <span
-                        className={`chip${upload.ready ? " chip-accent" : ""}`}
-                      >
-                        {upload.ready ? "Ready" : "Required"}
-                      </span>
-                    )}
-                  </div>
-                  <div className="studio-stage-body">
-                    <UploadZone
-                      config={config}
-                      value={upload}
-                      onChange={handleUploadChange}
-                      disabled={isGenerating}
-                      uiVersion={uiVersion}
-                    />
-                  </div>
-                </section>
-                </StagePanel>
-
-                <StagePanel enabled={uiVersion === "lusion"}>
-                <GenerationPanel
-                  generation={generation}
-                  config={config}
-                  configLoading={configLoading}
-                  configError={configError}
-                  backendOnline={backendOnline}
-                  fileReady={upload.ready}
-                  details={details}
-                  onDetailsChange={handleDetailsChange}
-                  detectedKey={detectedKey}
-                  detectedFields={detectedFields}
-                  onLoadSampleWeak={handleLoadSampleWeak}
-                  onLoadDemoFallback={handleLoadDemoFallback}
-                  onGenerate={handleGenerate}
-                  onReview={scrollToEditor}
-                  onRetryConfig={refreshStatus}
-                  uiVersion={uiVersion}
-                />
-                </StagePanel>
-              </div>
-
-              {generation.state === "done" && (
-                <motion.div
-                  key={generation.generatedAt}
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.32, ease: [0.2, 0, 0, 1] }}
-                >
-                  <StagePanel enabled={uiVersion === "lusion"}>
-                  <ListingResults
-                    listing={generation.listing}
-                    imageSrcs={upload.previews}
-                    sample={generation.sample}
-                    demo={generation.demo}
-                    onExported={recordExport}
-                    generatedAt={generation.generatedAt}
-                    details={details}
-                    currency={effectiveCurrency}
-                    onCurrencyChange={handleCurrencyChange} detectedKey={detectedKey} uiVersion={uiVersion}
-                  />
-                  </StagePanel>
-                </motion.div>
-              )}
-
-              {generation.state === "error" && generation.previous && (
-                <motion.div
-                  key={`previous-${generation.previous.generatedAt}`}
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.32, ease: [0.2, 0, 0, 1] }}
-                >
-                  <div className="editor-stale-note" role="status">
-                    <span className="editor-stale-dot" aria-hidden />
-                    <span>
-                      Regeneration failed, so your previous draft is still shown
-                      below. Your details and edits were not discarded.
-                    </span>
-                  </div>
-                  <StagePanel enabled={uiVersion === "lusion"}>
-                  <ListingResults
-                    listing={generation.previous.listing}
-                    imageSrcs={upload.previews}
-                    onExported={recordExport}
-                    generatedAt={generation.previous.generatedAt}
-                    details={details}
-                    currency={effectiveCurrency}
-                    onCurrencyChange={handleCurrencyChange} detectedKey={detectedKey} uiVersion={uiVersion}
-                  />
-                  </StagePanel>
-                </motion.div>
-              )}
-            </div>
-
-            <div hidden={view !== "overview"}>
+            <div
+              hidden={
+                uiVersion === "lusion"
+                  ? view === "history"
+                  : view !== "overview"
+              }
+            >
               <Dashboard
                 config={config}
                 configLoading={configLoading}
@@ -1406,6 +1457,7 @@ export default function App() {
                 onRetryConfig={refreshStatus}
                 uiVersion={uiVersion}
                 onQuickDropFile={handleQuickDropFile}
+                studioSlot={studioContent}
               />
             </div>
 

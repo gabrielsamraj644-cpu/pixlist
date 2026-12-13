@@ -10,7 +10,7 @@ import {
   Timer,
   Upload,
 } from "lucide-react";
-import { lazy, Suspense, useRef } from "react";
+import { lazy, Suspense, useRef, type ReactNode } from "react";
 import { BASE_URL } from "../api";
 import { useCountUp } from "../useCountUp";
 import Wordmark from "./Wordmark";
@@ -40,6 +40,9 @@ interface DashboardProps {
   onRetryConfig: () => void;
   uiVersion?: "frost" | "lusion";
   onQuickDropFile?: (file: File) => void;
+  /** Lusion only: the Create Studio stage, rendered between hero and
+   * archive so all three stages live in one permanent scroll stack. */
+  studioSlot?: ReactNode;
 }
 
 function hostOf(url: string): string {
@@ -85,6 +88,7 @@ export function Dashboard({
   onRetryConfig,
   uiVersion = "frost",
   onQuickDropFile,
+  studioSlot,
 }: DashboardProps) {
   const backendValue =
     backendOnline === null
@@ -216,6 +220,8 @@ export function Dashboard({
               onClick={onStartListing}
             />
           </section>
+
+          {studioSlot}
 
           <section
             id="lusion-archive"
