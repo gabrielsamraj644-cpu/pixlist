@@ -1297,6 +1297,7 @@ export default function App() {
                 onDuplicateListing={handleDuplicateListing}
                 onDeleteListing={handleDeleteListing}
                 onStartListing={() => handleNavigate("studio")}
+                uiVersion={uiVersion}
               />
             </div>
           </main>

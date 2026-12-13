@@ -21,6 +21,7 @@ interface HistoryProps {
   onDuplicateListing?: (id: string) => void;
   onDeleteListing?: (id: string) => void;
   onStartListing: () => void;
+  uiVersion?: "frost" | "ledger";
 }
 
 function timeLabel(timestamp: number): string {
@@ -45,6 +46,7 @@ export function History({
   onDuplicateListing,
   onDeleteListing,
   onStartListing,
+  uiVersion = "frost",
 }: HistoryProps) {
   return (
     <div className="history-view">
@@ -161,7 +163,9 @@ export function History({
                       <ImageIcon size={20} strokeWidth={1.5} />
                     </span>
                   )}
-                  <span className="history-thumb-chip">Unpublished draft</span>
+                  <span className="history-thumb-chip">
+                    {uiVersion === "ledger" ? "Draft" : "Unpublished draft"}
+                  </span>
                 </span>
 
                 <span className="history-card-body">

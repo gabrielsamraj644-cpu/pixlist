@@ -669,3 +669,8 @@ html[data-ui] .health-item {
   pointer-events: none;
   line-height: 0;
 }
+
+/* Quick Start card is Studio Light only (Frost keeps its hero) ------------ */
+html[data-ui="frost"] .quickstart-card {
+  display: none;
+}

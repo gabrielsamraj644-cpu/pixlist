@@ -1033,3 +1033,132 @@ html[data-ui="ledger"] .hero-board .health-badge {
     animation: none !important;
   }
 }
+
+/* Studio Light layout cleanup: workspace, not a landing page -------------- */
+html[data-ui="ledger"] .hero-landing,
+html[data-ui="ledger"] .landing-steps,
+html[data-ui="ledger"] .overview-strip {
+  display: none;
+}
+
+html[data-ui="ledger"] .breadcrumb,
+html[data-ui="ledger"] .nav-label,
+html[data-ui="ledger"] .studio-step {
+  display: none;
+}
+
+html[data-ui="ledger"] .field-label-hint,
+html[data-ui="ledger"] .preview-category,
+html[data-ui="ledger"] .dropzone-meta,
+html[data-ui="ledger"] .readiness-cell-label,
+html[data-ui="ledger"] .panel-title-sub,
+html[data-ui="ledger"] .wordmark-sub {
+  text-transform: none;
+  letter-spacing: 0;
+  font-family: var(--font-ui);
+}
+
+html[data-ui="ledger"] .page-title,
+html[data-ui="ledger"] .page-banner-copy h1,
+html[data-ui="ledger"] .studio-stage-title,
+html[data-ui="ledger"] .studio-rail-title {
+  font-size: 18px;
+  font-weight: 600;
+}
+
+html[data-ui="ledger"] .edit-section-title,
+html[data-ui="ledger"] .panel-title {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+html[data-ui="ledger"] .page-desc,
+html[data-ui="ledger"] .studio-stage-sub,
+html[data-ui="ledger"] .studio-rail-sub,
+html[data-ui="ledger"] .page-banner-copy p {
+  font-size: 13px;
+  color: #71717a;
+}
+
+html[data-ui="ledger"] .quickstart-card {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  background: #ffffff;
+  background-color: #ffffff;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 1px 2px rgba(16, 16, 20, 0.04);
+  padding: 20px 22px;
+  margin-bottom: 20px;
+}
+
+html[data-ui="ledger"] .quickstart-icon {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  background: #f1f1ee;
+  border: 1px solid var(--line);
+  color: var(--ink);
+}
+
+html[data-ui="ledger"] .quickstart-copy {
+  flex: 1;
+  min-width: 0;
+}
+
+html[data-ui="ledger"] .quickstart-copy h2 {
+  font-size: 18px;
+  font-weight: 600;
+  color: #18181b;
+  margin: 0 0 2px;
+}
+
+html[data-ui="ledger"] .quickstart-copy p {
+  font-size: 13px;
+  color: #71717a;
+  margin: 0;
+}
+
+html[data-ui="ledger"] .quickstart-card .btn {
+  flex: none;
+}
+
+html[data-ui="ledger"] .studio-surface {
+  align-items: start;
+  overflow: visible;
+}
+
+html[data-ui="ledger"] .studio-surface::before {
+  display: none;
+}
+
+html[data-ui="ledger"] .studio-stage {
+  position: sticky;
+  top: 84px;
+  align-self: start;
+}
+
+html[data-ui="ledger"] .dropzone {
+  background: #f7f7f5;
+  background-color: #f7f7f5;
+  border: 1px solid var(--line) !important;
+  border-radius: 12px;
+}
+
+html[data-ui="ledger"] .history-thumb-chip {
+  background: rgba(255, 255, 255, 0.9);
+  background-color: rgba(255, 255, 255, 0.9);
+  backdrop-filter: blur(6px);
+  color: #18181b;
+  border: 1px solid var(--line);
+}
+
+@media (max-width: 640px) {
+  html[data-ui="ledger"] .quickstart-card {
+    flex-wrap: wrap;
+  }
+}

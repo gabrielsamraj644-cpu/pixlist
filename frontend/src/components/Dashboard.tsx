@@ -121,6 +121,26 @@ export function Dashboard({
 
   return (
     <div className="dashboard-view">
+      <section className="quickstart-card">
+        <div className="quickstart-icon" aria-hidden="true">
+          <Upload size={22} strokeWidth={2} />
+        </div>
+        <div className="quickstart-copy">
+          <h2>Create a new listing</h2>
+          <p>
+            Upload up to 5 product photos to auto-generate title, specs, and
+            INR price estimate
+          </p>
+        </div>
+        <button
+          type="button"
+          className="btn btn-primary"
+          onClick={onStartListing}
+        >
+          Upload photos
+        </button>
+      </section>
+
       <section className="hero hero-landing">
         {uiVersion === "frost" && (
           <Suspense
@@ -484,7 +504,7 @@ export function Dashboard({
                 <span className="panel-title-icon" aria-hidden>
                   <Server size={14} strokeWidth={1.9} />
                 </span>
-                Studio readiness
+                {uiVersion === "ledger" ? "System status" : "Studio readiness"}
               </div>
               <span className={`chip ${backendTone ? "chip-accent" : ""}`}>
                 {backendValue}
