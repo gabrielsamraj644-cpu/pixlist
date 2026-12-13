@@ -1182,11 +1182,13 @@ export default function App() {
                         read.
                       </p>
                     </div>
-                    <span
-                      className={`chip${upload.ready ? " chip-accent" : ""}`}
-                    >
-                      {upload.ready ? "Ready" : "Required"}
-                    </span>
+                    {!(uiVersion === "ledger" && !upload.ready) && (
+                      <span
+                        className={`chip${upload.ready ? " chip-accent" : ""}`}
+                      >
+                        {upload.ready ? "Ready" : "Required"}
+                      </span>
+                    )}
                   </div>
                   <div className="studio-stage-body">
                     <UploadZone
@@ -1194,6 +1196,7 @@ export default function App() {
                       value={upload}
                       onChange={handleUploadChange}
                       disabled={isGenerating}
+                      uiVersion={uiVersion}
                     />
                   </div>
                 </section>
@@ -1304,8 +1307,7 @@ export default function App() {
 
           <footer className="page-footer">
             <span>
-              <Wordmark uiVersion={uiVersion} variant="inline" /> · Product
-              studio
+              <Wordmark uiVersion={uiVersion} variant="inline" />
             </span>
             <span>Prices are AI estimates — review before publishing.</span>
           </footer>

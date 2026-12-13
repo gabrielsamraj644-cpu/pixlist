@@ -54,6 +54,7 @@ interface UploadZoneProps {
   value: UploadState;
   onChange: (next: UploadState) => void;
   disabled?: boolean;
+  uiVersion?: "frost" | "ledger";
 }
 
 export function UploadZone({
@@ -61,6 +62,7 @@ export function UploadZone({
   value,
   onChange,
   disabled = false,
+  uiVersion = "frost",
 }: UploadZoneProps) {
   const inputRef = useRef<HTMLInputElement | null>(null);
   const dragDepth = useRef(0);
@@ -445,6 +447,12 @@ export function UploadZone({
         </div>
       )}
 
+      {uiVersion === "ledger" ? (
+        <p className="upload-tip-line">
+          Tip: Natural light and clear angles (front, back, labels) improve
+          accuracy.
+        </p>
+      ) : (
       <div className="upload-tips">
         <div className="upload-tip">
           <div className="upload-tip-title">
@@ -468,6 +476,7 @@ export function UploadZone({
           <div className="upload-tip-text">Show the whole item</div>
         </div>
       </div>
+      )}
     </div>
   );
 }

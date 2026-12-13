@@ -141,8 +141,8 @@ export function Sidebar({
 
       <div className="sidebar-spacer" />
 
-      <div className="sidebar-status" aria-live="polite">
-        <div className="sidebar-status-head">
+      {uiVersion === "ledger" ? (
+        <div className="sidebar-status sidebar-status--minimal" aria-live="polite">
           <span
             className={`sidebar-status-dot${
               status.tone === "ready"
@@ -152,10 +152,25 @@ export function Sidebar({
                   : ""
             }`}
           />
-          {status.title}
+          <span>AI Ready · Local storage</span>
         </div>
-        <div className="sidebar-status-text">{status.text}</div>
-      </div>
+      ) : (
+        <div className="sidebar-status" aria-live="polite">
+          <div className="sidebar-status-head">
+            <span
+              className={`sidebar-status-dot${
+                status.tone === "ready"
+                  ? " is-ready"
+                  : status.tone === "offline"
+                    ? " is-offline"
+                    : ""
+              }`}
+            />
+            {status.title}
+          </div>
+          <div className="sidebar-status-text">{status.text}</div>
+        </div>
+      )}
 
       <div className="sidebar-footer">
         <span>Local session · browser only</span>

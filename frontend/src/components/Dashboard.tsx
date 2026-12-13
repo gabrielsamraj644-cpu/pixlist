@@ -17,7 +17,7 @@ import { lazy, Suspense } from "react";
 import { BASE_URL } from "../api";
 import { useCountUp } from "../useCountUp";
 import Wordmark from "./Wordmark";
-import { formatPrice } from "../price";
+import { formatPrice, parsePriceNumbers } from "../price";
 import type { ConfigResponse, SessionListing } from "../types";
 
 // Frost-only 3D hero: loaded (with three.js) only while Frost is active.
@@ -109,6 +109,16 @@ export function Dashboard({
           ).padStart(2, "0")}s`;
 
   const animatedHistoryCount = useCountUp(history.length);
+  const pricedDrafts = history
+    .map((item) => parsePriceNumbers(item.listing.suggestedPrice))
+    .filter((numbers) => numbers.length > 0);
+  const combinedValue = pricedDrafts.length
+    ? `₹${Math.round(
+        pricedDrafts.reduce((sum, ns) => sum + Math.min(...ns), 0),
+      ).toLocaleString("en-IN")} – ₹${Math.round(
+        pricedDrafts.reduce((sum, ns) => sum + Math.max(...ns), 0),
+      ).toLocaleString("en-IN")}`
+    : "—";
   const maxMb = config?.maxUploadSizeMb ?? 10;
   const formats = (
     config?.allowedExtensions?.length
@@ -121,26 +131,6 @@ export function Dashboard({
 
   return (
     <div className="dashboard-view">
-      <section className="quickstart-card">
-        <div className="quickstart-icon" aria-hidden="true">
-          <Upload size={22} strokeWidth={2} />
-        </div>
-        <div className="quickstart-copy">
-          <h2>Create a new listing</h2>
-          <p>
-            Upload up to 5 product photos to auto-generate title, specs, and
-            INR price estimate
-          </p>
-        </div>
-        <button
-          type="button"
-          className="btn btn-primary"
-          onClick={onStartListing}
-        >
-          Upload photos
-        </button>
-      </section>
-
       <section className="hero hero-landing">
         {uiVersion === "frost" && (
           <Suspense
@@ -498,93 +488,123 @@ export function Dashboard({
         </section>
 
         <div className="dash-stack">
-          <section className="panel" aria-labelledby="readiness-title">
-            <div className="panel-head">
-              <div className="panel-title" id="readiness-title">
-                <span className="panel-title-icon" aria-hidden>
-                  <Server size={14} strokeWidth={1.9} />
-                </span>
-                {uiVersion === "ledger" ? "System status" : "Studio readiness"}
-              </div>
-              <span className={`chip ${backendTone ? "chip-accent" : ""}`}>
-                {backendValue}
-              </span>
-            </div>
-
-            <div className="readiness-grid">
-              <div className="readiness-cell">
-                <span className="readiness-cell-label">
-                  <Server size={11} strokeWidth={1.9} aria-hidden />
-                  Backend
-                </span>
-                <span
-                  className={`readiness-cell-value ${
-                    backendOnline === true
-                      ? "is-good"
-                      : backendOnline === false
-                        ? "is-bad"
-                        : ""
-                  }`}
-                  title={BASE_URL}
-                >
-                  {backendValue}
-                </span>
-              </div>
-              <div className="readiness-cell">
-                <span className="readiness-cell-label">
-                  <Sparkles size={11} strokeWidth={1.9} aria-hidden />
-                  Gemini
-                </span>
-                <span
-                  className={`readiness-cell-value ${
-                    config?.geminiConfigured
-                      ? "is-good"
-                      : config
-                        ? "is-warn"
-                        : ""
-                  }`}
-                >
-                  {geminiValue}
-                </span>
-              </div>
-              <div className="readiness-cell">
-                <span className="readiness-cell-label">
-                  <Cpu size={11} strokeWidth={1.9} aria-hidden />
-                  Model
-                </span>
-                <span className="readiness-cell-value is-model">
-                  {config?.geminiModel ?? "—"}
-                </span>
-              </div>
-              <div className="readiness-cell">
-                <span className="readiness-cell-label">
-                  <Upload size={11} strokeWidth={1.9} aria-hidden />
-                  Uploads
-                </span>
-                <span className="readiness-cell-value">
-                  {maxMb} MB · {formats}
-                </span>
-              </div>
-            </div>
-
-            <div className="readiness-session">
-              <span className="readiness-session-dot" aria-hidden />
-              Drafts stay in this browser session — nothing is uploaded to a
-              database.
-            </div>
-
-            <div className="readiness-foot">
-              <span>{hostOf(BASE_URL)}</span>
-              <button
-                type="button"
-                className="link-btn"
-                onClick={onRetryConfig}
-              >
-                <RefreshCw size={10} strokeWidth={2} aria-hidden />
-                Recheck
-              </button>
-            </div>
-          </section>
+          {uiVersion === "ledger" ? (
+            <section className="panel summary-card" aria-labelledby="summary-title">
+                        <div className="panel-head">
+                          <div className="panel-title" id="summary-title">
+                            Summary
+                          </div>
+                        </div>
+                        <div className="summary-rows">
+                          <div className="summary-row">
+                            <span>Total drafts</span>
+                            <strong>
+                              {history.length} {history.length === 1 ? "draft" : "drafts"}
+                            </strong>
+                          </div>
+                          <div className="summary-row">
+                            <span>Combined estimated value</span>
+                            <strong>{combinedValue}</strong>
+                          </div>
+                          <div className="summary-row">
+                            <span>Supported marketplaces</span>
+                            <strong>OLX India · Facebook Marketplace</strong>
+                          </div>
+                          <div className="summary-row summary-row-status">
+                            <span className="summary-dot" aria-hidden="true" />
+                            <span>Extension ready</span>
+                          </div>
+                        </div>
+                      </section>
+          ) : (
+            <section className="panel" aria-labelledby="readiness-title">
+                    <div className="panel-head">
+                      <div className="panel-title" id="readiness-title">
+                        <span className="panel-title-icon" aria-hidden>
+                          <Server size={14} strokeWidth={1.9} />
+                        </span>
+                        Studio readiness
+                      </div>
+                      <span className={`chip ${backendTone ? "chip-accent" : ""}`}>
+                        {backendValue}
+                      </span>
+                    </div>
+            
+                    <div className="readiness-grid">
+                      <div className="readiness-cell">
+                        <span className="readiness-cell-label">
+                          <Server size={11} strokeWidth={1.9} aria-hidden />
+                          Backend
+                        </span>
+                        <span
+                          className={`readiness-cell-value ${
+                            backendOnline === true
+                              ? "is-good"
+                              : backendOnline === false
+                                ? "is-bad"
+                                : ""
+                          }`}
+                          title={BASE_URL}
+                        >
+                          {backendValue}
+                        </span>
+                      </div>
+                      <div className="readiness-cell">
+                        <span className="readiness-cell-label">
+                          <Sparkles size={11} strokeWidth={1.9} aria-hidden />
+                          Gemini
+                        </span>
+                        <span
+                          className={`readiness-cell-value ${
+                            config?.geminiConfigured
+                              ? "is-good"
+                              : config
+                                ? "is-warn"
+                                : ""
+                          }`}
+                        >
+                          {geminiValue}
+                        </span>
+                      </div>
+                      <div className="readiness-cell">
+                        <span className="readiness-cell-label">
+                          <Cpu size={11} strokeWidth={1.9} aria-hidden />
+                          Model
+                        </span>
+                        <span className="readiness-cell-value is-model">
+                          {config?.geminiModel ?? "—"}
+                        </span>
+                      </div>
+                      <div className="readiness-cell">
+                        <span className="readiness-cell-label">
+                          <Upload size={11} strokeWidth={1.9} aria-hidden />
+                          Uploads
+                        </span>
+                        <span className="readiness-cell-value">
+                          {maxMb} MB · {formats}
+                        </span>
+                      </div>
+                    </div>
+            
+                    <div className="readiness-session">
+                      <span className="readiness-session-dot" aria-hidden />
+                      Drafts stay in this browser session — nothing is uploaded to a
+                      database.
+                    </div>
+            
+                    <div className="readiness-foot">
+                      <span>{hostOf(BASE_URL)}</span>
+                      <button
+                        type="button"
+                        className="link-btn"
+                        onClick={onRetryConfig}
+                      >
+                        <RefreshCw size={10} strokeWidth={2} aria-hidden />
+                        Recheck
+                      </button>
+                    </div>
+                  </section>
+          )}
         </div>
       </div>
     </div>
