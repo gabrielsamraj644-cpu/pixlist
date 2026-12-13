@@ -10,7 +10,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { ProductDetailsForm } from "./ProductDetails";
-import { SpatialPillButton } from "./spatial/SpatialPrimitives";
+import { LusionPillButton } from "./lusion/LusionUI";
 import { DETECTION_LABELS } from "../details";
 import type {
   ConfigResponse,
@@ -34,7 +34,7 @@ interface GenerationPanelProps {
   onGenerate: () => void;
   onReview: () => void;
   onRetryConfig: () => void;
-  uiVersion?: "frost" | "spatial";
+  uiVersion?: "frost" | "lusion";
 }
 
 // Honest pipeline: detection (when Auto) already ran at upload time. The
@@ -305,9 +305,9 @@ export function GenerationPanel({
       )}
 
       <div className="generate-wrap">
-        {uiVersion === "spatial" ? (
-          <SpatialPillButton
-            variant="luminous"
+        {uiVersion === "lusion" ? (
+          <LusionPillButton
+            variant="cobalt"
             className="w-full"
             disabled={!fileReady || isGenerating}
             onClick={onGenerate}
@@ -319,7 +319,7 @@ export function GenerationPanel({
                 : generation.state === "error"
                   ? "Try again"
                   : "Generate listing"}
-          </SpatialPillButton>
+          </LusionPillButton>
         ) : (
         <button
           type="button"

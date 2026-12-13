@@ -1,5 +1,5 @@
 import { useEffect, useRef, type ReactNode } from "react";
-import { KineticDecodeText } from "./spatial/SpatialPrimitives";
+import { KineticDecodeText } from "./lusion/LusionUI";
 
 /**
  * Compact icy banner for Create listing / History.
@@ -65,7 +65,7 @@ export default function CrystalBanner({
           {kinetic ? (
             <KineticDecodeText
               text={title}
-              className="text-3xl font-semibold tracking-tight text-white"
+              className="kinetic-heading text-3xl font-semibold tracking-tight"
             />
           ) : (
             title

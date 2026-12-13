@@ -15,7 +15,7 @@ interface HistoryProps {
   onDuplicateListing?: (id: string) => void;
   onDeleteListing?: (id: string) => void;
   onStartListing: () => void;
-  uiVersion?: "frost" | "spatial";
+  uiVersion?: "frost" | "lusion";
 }
 
 function timeLabel(timestamp: number): string {
@@ -106,7 +106,7 @@ export function History({
                     </span>
                   )}
                   <span className="history-thumb-chip">
-                    {uiVersion === "spatial" ? "Draft" : "Unpublished draft"}
+                    {uiVersion === "lusion" ? "Draft" : "Unpublished draft"}
                   </span>
                 </span>
 

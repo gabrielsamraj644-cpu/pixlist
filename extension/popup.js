@@ -39,7 +39,7 @@ async function refresh() {
         "No draft captured yet — in Pixlist, generate a listing and click “Send to autofill”.";
       return;
     }
-    document.documentElement.dataset.ui = draft.uiVersion === "frost" ? "frost" : "spatial";
+    document.documentElement.dataset.ui = draft.uiVersion === "frost" ? "frost" : "lusion";
     var L = draft.listing;
     draftInfo.innerHTML =
       "<strong></strong><span></span><br><span></span>";

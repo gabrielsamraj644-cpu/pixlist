@@ -23,7 +23,7 @@ import {
   parsePriceNumbers,
 } from "../price";
 import { AnimatePresence, motion } from "framer-motion";
-import { SpatialPillButton } from "./spatial/SpatialPrimitives";
+import { LusionPillButton } from "./lusion/LusionUI";
 import { EASE_OUT_EXPO, MOTION } from "../motion";
 import { useCountUp } from "../useCountUp";
 import type { ProductDetails, ProductListing } from "../types";
@@ -40,7 +40,7 @@ interface ListingResultsProps {
   details?: ProductDetails;
   currency?: string;
   onCurrencyChange?: (currency: string) => void;
-  uiVersion?: "frost" | "spatial";
+  uiVersion?: "frost" | "lusion";
 }
 
 function cleanList(values: string[]): string[] {
@@ -1515,13 +1515,13 @@ export function ListingResults({
                   Sell on Facebook ↗
                 </a>
                 {extensionReady &&
-                  (uiVersion === "spatial" ? (
-                    <SpatialPillButton
-                      variant="luminous"
+                  (uiVersion === "lusion" ? (
+                    <LusionPillButton
+                      variant="cobalt"
                       onClick={sendToAutofill}
                     >
                       Send to autofill
-                    </SpatialPillButton>
+                    </LusionPillButton>
                   ) : (
                     <button
                       type="button"
@@ -1533,15 +1533,15 @@ export function ListingResults({
                       Send to autofill
                     </button>
                   ))}
-                {uiVersion === "spatial" ? (
-                  <SpatialPillButton
-                    variant="glass"
+                {uiVersion === "lusion" ? (
+                  <LusionPillButton
+                    variant="light"
                     onClick={() => copy(exportText, "Full listing")}
                   >
                     {copiedField === "Full listing"
                       ? "Copied"
                       : "Copy listing"}
-                  </SpatialPillButton>
+                  </LusionPillButton>
                 ) : (
                   <button
                     type="button"
@@ -1558,10 +1558,10 @@ export function ListingResults({
                       : "Copy listing"}
                   </button>
                 )}
-                {uiVersion === "spatial" ? (
-                  <SpatialPillButton variant="luminous" onClick={download}>
+                {uiVersion === "lusion" ? (
+                  <LusionPillButton variant="cobalt" onClick={download}>
                     Download .txt
-                  </SpatialPillButton>
+                  </LusionPillButton>
                 ) : (
                   <button
                     type="button"

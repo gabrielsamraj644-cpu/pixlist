@@ -11,20 +11,20 @@
     <script>
       try {
         var ui = new URLSearchParams(location.search).get("ui");
-        var names = { v1: "frost", v2: "spatial", frost: "frost", ledger: "spatial" };
+        var names = { v1: "frost", v2: "lusion", frost: "frost", ledger: "lusion", lusion: "lusion", spatial: "lusion" };
         var stored = null;
         try {
           stored =
             localStorage.getItem("pixlist-theme-version") ||
             localStorage.getItem("pixlist-ui-version");
         } catch (e) {}
-        document.documentElement.dataset.ui = names[ui] || names[stored] || "spatial";
+        document.documentElement.dataset.ui = names[ui] || names[stored] || "lusion";
         var version = document.documentElement.dataset.ui;
         var bright = null;
         try {
           bright =
             localStorage.getItem("pixlist-theme-" + version) ||
-            (version === "spatial"
+            (version === "lusion"
               ? localStorage.getItem("pixlist-theme-ledger")
               : null) ||
             localStorage.getItem("pixlist-theme");
@@ -32,7 +32,7 @@
         document.documentElement.dataset.theme =
           bright === "light" || bright === "dark" ? bright : "dark";
       } catch (e) {
-        document.documentElement.dataset.ui = "spatial";
+        document.documentElement.dataset.ui = "lusion";
         document.documentElement.dataset.theme = "dark";
       }
     </script>

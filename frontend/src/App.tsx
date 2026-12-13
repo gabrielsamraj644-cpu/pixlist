@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { MotionConfig, motion } from "framer-motion";
 import Lenis from "lenis";
 import {
@@ -17,11 +24,29 @@ import { History } from "./components/History";
 import { Sidebar } from "./components/Sidebar";
 import Wordmark from "./components/Wordmark";
 import MotionCheck from "./components/MotionCheck";
-import { SpatialShaderCanvas } from "./components/spatial/SpatialShaderCanvas";
+import { LusionSculptureCanvas } from "./components/lusion/LusionSculptureCanvas";
 import {
-  KineticDecodeText,
-  SpatialPillButton,
-} from "./components/spatial/SpatialPrimitives";
+  LusionPillButton,
+  LusionTiltSurface,
+} from "./components/lusion/LusionUI";
+import { KineticDecodeText } from "./components/lusion/LusionUI";
+
+/** Tilt panel wrapper used only in Lusion mode (plain fragment otherwise). */
+function StagePanel({
+  enabled,
+  children,
+}: {
+  enabled: boolean;
+  children: ReactNode;
+}) {
+  return enabled ? (
+    <LusionTiltSurface className="lusion-stage-panel">
+      {children}
+    </LusionTiltSurface>
+  ) : (
+    <Fragment>{children}</Fragment>
+  );
+}
 import { MOTION } from "./motion";
 import { ToastProvider } from "./components/Toast";
 import {
@@ -149,10 +174,10 @@ function whenAssetsReady(): Promise<void> {
   return assetsReadyPromise;
 }
 
-function initialUiVersion(): "frost" | "spatial" {
+function initialUiVersion(): "frost" | "lusion" {
   const rawUi = document.documentElement.dataset.ui;
   const initial =
-    rawUi === "frost" || rawUi === "v1" ? "frost" : "spatial";
+    rawUi === "frost" || rawUi === "v1" ? "frost" : "lusion";
   document.documentElement.dataset.ui = initial;
   return initial;
 }
@@ -164,12 +189,12 @@ function initialUiVersion(): "frost" | "spatial" {
  * the legacy shared key is the next fallback.
  */
 function brightnessForVersion(
-  version: "frost" | "spatial",
+  version: "frost" | "lusion",
 ): "dark" | "light" {
   try {
     const perVersion =
       window.localStorage.getItem(`pixlist-theme-${version}`) ||
-      (version === "spatial"
+      (version === "lusion"
         ? window.localStorage.getItem("pixlist-theme-ledger")
         : null);
     if (perVersion === "light" || perVersion === "dark") return perVersion;
@@ -178,7 +203,7 @@ function brightnessForVersion(
   } catch {
     /* storage blocked: fall through to the version default */
   }
-  return "dark";
+  return version === "lusion" ? "light" : "dark";
 }
 
 export default function App() {
@@ -237,7 +262,7 @@ export default function App() {
         const version =
           document.documentElement.dataset.ui === "frost"
             ? "frost"
-            : "spatial";
+            : "lusion";
         window.localStorage.setItem(`pixlist-theme-${version}`, next);
       } catch {
         /* session-only fallback */
@@ -246,23 +271,25 @@ export default function App() {
     });
   }, []);
 
-  // Interface version: "spatial" (workbench, default) or "frost" (icy). The inline
+  // Interface version: "lusion" (workbench, default) or "frost" (icy). The inline
   // script in index.html sets data-ui before first paint; this state mirrors
   // it for React (Dashboard hero) and the topbar toggle. Storage failures
   // fall back to session-only.
-  const [uiVersion, setUiVersion] = useState<"frost" | "spatial">(
+  const [uiVersion, setUiVersion] = useState<"frost" | "lusion">(
     initialUiVersion,
   );
 
   // Branded loading screen shown briefly whenever the version switches.
   const [themeLoader, setThemeLoader] = useState<{
-    target: "frost" | "spatial";
+    target: "frost" | "lusion";
     leaving: boolean;
   } | null>(null);
   const themeLoaderTimers = useRef<number[]>([]);
   const themeLoaderSeq = useRef(0);
+  const [lusionMenuOpen, setLusionMenuOpen] = useState(false);
+  const [scrollProgress, setScrollProgress] = useState(0);
 
-  const handleSetUiVersion = useCallback((next: "frost" | "spatial") => {
+  const handleSetUiVersion = useCallback((next: "frost" | "lusion") => {
     document.documentElement.dataset.ui = next;
     try {
       window.localStorage.setItem("pixlist-theme-version", next);
@@ -310,6 +337,29 @@ export default function App() {
       ];
     });
   }, []);
+
+  // Lusion sculpture reacts to scroll position (0..1 across the page).
+  useEffect(() => {
+    if (uiVersion !== "lusion") return;
+    let ticking = false;
+    const onScroll = () => {
+      if (ticking) return;
+      ticking = true;
+      requestAnimationFrame(() => {
+        const max =
+          document.documentElement.scrollHeight - window.innerHeight;
+        setScrollProgress(
+          max > 0
+            ? Math.min(1, Math.max(0, window.scrollY / max))
+            : 0,
+        );
+        ticking = false;
+      });
+    };
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, [uiVersion]);
 
   // Theme-aware favicon: Frost tile vs Ledger tag.
   useEffect(() => {
@@ -834,6 +884,39 @@ export default function App() {
     [beginNavFade, view],
   );
 
+  const jumpToStage1 = useCallback(() => {
+    setLusionMenuOpen(false);
+    if (view === "overview") {
+      if (lenisRef.current) {
+        lenisRef.current.scrollTo(0, { duration: 0.8 });
+      } else {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+    } else {
+      handleNavigate("overview");
+    }
+  }, [handleNavigate, view]);
+
+  const jumpToArchive = useCallback(() => {
+    setLusionMenuOpen(false);
+    const scrollToArchive = () => {
+      const el = document.getElementById("lusion-archive");
+      if (!el) return;
+      if (lenisRef.current) {
+        lenisRef.current.scrollTo(el, { duration: 0.9 });
+      } else {
+        el.scrollIntoView({ behavior: "smooth" });
+      }
+    };
+    if (view === "overview") {
+      scrollToArchive();
+    } else {
+      handleNavigate("overview");
+      window.setTimeout(scrollToArchive, 450);
+    }
+  }, [handleNavigate, view]);
+
+
   // Quick-drop from Overview: preloads the dropped file through the same
   // upload state path as the studio dropzone, then opens Create listing.
   const handleQuickDropFile = useCallback(
@@ -918,7 +1001,9 @@ export default function App() {
   return (
     <MotionConfig reducedMotion="user">
     <ToastProvider>
-      {uiVersion === "spatial" && <SpatialShaderCanvas />}
+      {uiVersion === "lusion" && (
+        <LusionSculptureCanvas scrollProgress={scrollProgress} />
+      )}
       {introPhase !== "gone" && (
         <motion.div
           className="intro-overlay"
@@ -962,6 +1047,110 @@ export default function App() {
             <span />
           </div>
         </div>
+      )}
+      {uiVersion === "lusion" && (
+        <>
+          <div className="lusion-header">
+            <div className="lusion-brand">PIXLIST</div>
+            <div className="lusion-header-actions">
+              <div
+                className="ui-version-toggle"
+                role="group"
+                aria-label="Interface version"
+              >
+                <button
+                  type="button"
+                  aria-pressed={false}
+                  onClick={() => handleSetUiVersion("frost")}
+                >
+                  Frost
+                </button>
+                <button
+                  type="button"
+                  className="is-active"
+                  aria-pressed={true}
+                  onClick={() => handleSetUiVersion("lusion")}
+                >
+                  Lusion
+                </button>
+              </div>
+              <LusionPillButton
+                variant="dark"
+                onClick={() => handleNavigate("studio")}
+              >
+                New listing
+              </LusionPillButton>
+              <LusionPillButton
+                variant="light"
+                onClick={() => setLusionMenuOpen(true)}
+              >
+                Menu ••
+              </LusionPillButton>
+            </div>
+          </div>
+          <nav className="lusion-dotrail" aria-label="Stages">
+            <button
+              type="button"
+              className={view === "overview" ? "is-active" : ""}
+              onClick={jumpToStage1}
+              aria-label="Stage 01 Studio"
+            >
+              01
+            </button>
+            <button
+              type="button"
+              className={view === "studio" ? "is-active" : ""}
+              onClick={() => handleNavigate("studio")}
+              aria-label="Stage 02 Create Listing"
+            >
+              02
+            </button>
+            <button
+              type="button"
+              className={view === "history" ? "is-active" : ""}
+              onClick={jumpToArchive}
+              aria-label="Stage 03 Archive"
+            >
+              03
+            </button>
+          </nav>
+          {lusionMenuOpen && (
+            <div className="lusion-menu" role="dialog" aria-label="Menu">
+              <button
+                type="button"
+                className="lusion-menu-close"
+                onClick={() => setLusionMenuOpen(false)}
+                aria-label="Close menu"
+              >
+                ×
+              </button>
+              <button
+                type="button"
+                className="lusion-menu-link"
+                onClick={jumpToStage1}
+              >
+                01 Studio
+              </button>
+              <button
+                type="button"
+                className="lusion-menu-link"
+                onClick={() => {
+                  setLusionMenuOpen(false);
+                  handleNavigate("studio");
+                }}
+              >
+                02 Create Listing
+              </button>
+              <button
+                type="button"
+                className="lusion-menu-link"
+                onClick={jumpToArchive}
+              >
+                03 Archive
+              </button>
+            </div>
+          )}
+        </>
       )}
       <div className="app-shell">
         <Sidebar
@@ -1009,10 +1198,10 @@ export default function App() {
                 </div>
                 {view === "overview" && (
                   <h1 className="page-title">
-                    {uiVersion === "spatial" ? (
+                    {uiVersion === "lusion" ? (
                       <KineticDecodeText
                         text={pageTitle}
-                        className="text-3xl font-semibold tracking-tight text-white"
+                        className="kinetic-heading text-3xl font-semibold tracking-tight"
                       />
                     ) : (
                       pageTitle
@@ -1039,12 +1228,12 @@ export default function App() {
                 </button>
                 <button
                   type="button"
-                  className={uiVersion === "spatial" ? "is-active" : ""}
-                  aria-pressed={uiVersion === "spatial"}
-                  title="Spatial — fluid glass design"
-                  onClick={() => handleSetUiVersion("spatial")}
+                  className={uiVersion === "lusion" ? "is-active" : ""}
+                  aria-pressed={uiVersion === "lusion"}
+                  title="Lusion — sculptural design"
+                  onClick={() => handleSetUiVersion("lusion")}
                 >
-                  Spatial
+                  Lusion
                 </button>
               </div>
               <button
@@ -1079,13 +1268,13 @@ export default function App() {
                   <RotateCcw size={13} strokeWidth={2} aria-hidden />
                   <span className="btn-label">Start over</span>
                 </button>
-              ) : uiVersion === "spatial" ? (
-                <SpatialPillButton
-                  variant="luminous"
+              ) : uiVersion === "lusion" ? (
+                <LusionPillButton
+                  variant="dark"
                   onClick={() => handleNavigate("studio")}
                 >
                   Create listing
-                </SpatialPillButton>
+                </LusionPillButton>
               ) : (
                 <button
                   type="button"
@@ -1103,10 +1292,11 @@ export default function App() {
             <div hidden={view !== "studio"}>
               <CrystalBanner
                 title="Create listing"
-                kinetic={uiVersion === "spatial"}
+                kinetic={uiVersion === "lusion"}
               />
 
               <div className="studio-surface">
+                <StagePanel enabled={uiVersion === "lusion"}>
                 <section
                   className="studio-stage"
                   aria-labelledby="image-stage-title"
@@ -1122,7 +1312,7 @@ export default function App() {
                         read.
                       </p>
                     </div>
-                    {!(uiVersion === "spatial" && !upload.ready) && (
+                    {!(uiVersion === "lusion" && !upload.ready) && (
                       <span
                         className={`chip${upload.ready ? " chip-accent" : ""}`}
                       >
@@ -1140,7 +1330,9 @@ export default function App() {
                     />
                   </div>
                 </section>
+                </StagePanel>
 
+                <StagePanel enabled={uiVersion === "lusion"}>
                 <GenerationPanel
                   generation={generation}
                   config={config}
@@ -1159,6 +1351,7 @@ export default function App() {
                   onRetryConfig={refreshStatus}
                   uiVersion={uiVersion}
                 />
+                </StagePanel>
               </div>
 
               {generation.state === "done" && (
@@ -1168,6 +1361,7 @@ export default function App() {
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.32, ease: [0.2, 0, 0, 1] }}
                 >
+                  <StagePanel enabled={uiVersion === "lusion"}>
                   <ListingResults
                     listing={generation.listing}
                     imageSrcs={upload.previews}
@@ -1179,6 +1373,7 @@ export default function App() {
                     currency={effectiveCurrency}
                     onCurrencyChange={handleCurrencyChange} detectedKey={detectedKey} uiVersion={uiVersion}
                   />
+                  </StagePanel>
                 </motion.div>
               )}
 
@@ -1196,6 +1391,7 @@ export default function App() {
                       below. Your details and edits were not discarded.
                     </span>
                   </div>
+                  <StagePanel enabled={uiVersion === "lusion"}>
                   <ListingResults
                     listing={generation.previous.listing}
                     imageSrcs={upload.previews}
@@ -1205,6 +1401,7 @@ export default function App() {
                     currency={effectiveCurrency}
                     onCurrencyChange={handleCurrencyChange} detectedKey={detectedKey} uiVersion={uiVersion}
                   />
+                  </StagePanel>
                 </motion.div>
               )}
             </div>
@@ -1230,7 +1427,7 @@ export default function App() {
               <CrystalBanner
                 title="Listing history"
                 subtitle="Reopen a saved draft and keep refining it."
-                kinetic={uiVersion === "spatial"}
+                kinetic={uiVersion === "lusion"}
               >
                 <span className="banner-count">
                   {history.length}{" "}

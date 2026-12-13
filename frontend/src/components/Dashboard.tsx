@@ -10,15 +10,16 @@ import {
   Timer,
   Upload,
 } from "lucide-react";
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useRef } from "react";
 import { BASE_URL } from "../api";
 import { useCountUp } from "../useCountUp";
 import Wordmark from "./Wordmark";
 import {
-  KineticDecodeText,
-  SpatialGlassCard,
-  SpatialPillButton,
-} from "./spatial/SpatialPrimitives";
+  LusionCrosshairRail,
+  LusionPillButton,
+  LusionTiltSurface,
+} from "./lusion/LusionUI";
+import { KineticDecodeText } from "./lusion/LusionUI";
 import { evaluateListingHealth } from "../healthCheck";
 import { formatPrice, parsePriceNumbers } from "../price";
 import type { ConfigResponse, SessionListing } from "../types";
@@ -37,7 +38,7 @@ interface DashboardProps {
   onOpenListing: (item: SessionListing) => void;
   onViewHistory: () => void;
   onRetryConfig: () => void;
-  uiVersion?: "frost" | "spatial";
+  uiVersion?: "frost" | "lusion";
   onQuickDropFile?: (file: File) => void;
 }
 
@@ -129,6 +130,7 @@ export function Dashboard({
           ).padStart(2, "0")}s`;
 
   const animatedHistoryCount = useCountUp(history.length);
+  const archiveTrackRef = useRef<HTMLDivElement | null>(null);
   const pricedDrafts = history
     .map((item) => parsePriceNumbers(item.listing.suggestedPrice))
     .filter((numbers) => numbers.length > 0);
@@ -160,9 +162,10 @@ export function Dashboard({
 
   return (
     <div className="dashboard-view">
-      {uiVersion === "spatial" && (
+      {uiVersion === "lusion" && (
         <>
           <section
+            className="lusion-hero"
             aria-label="Create a listing"
             onDragOver={(event) => event.preventDefault()}
             onDrop={(event) => {
@@ -175,62 +178,79 @@ export function Dashboard({
               }
             }}
           >
-            <SpatialGlassCard>
-              <div className="px-7 py-7 sm:px-9">
-                <h2 className="m-0">
-                  <KineticDecodeText
-                    text="Drop a product photo. Launch a live listing."
-                    className="text-3xl font-semibold tracking-tight text-white"
-                  />
-                </h2>
-                <div className="mt-5 flex flex-wrap items-center gap-x-8 gap-y-3 text-sm text-slate-300">
-                  <span>
-                    Portfolio{" "}
-                    <strong className="tabular-nums text-cyan-300">
-                      {combinedValue}
-                    </strong>
-                  </span>
-                  <span>
-                    <strong className="tabular-nums text-white">
-                      {history.length}
-                    </strong>{" "}
-                    active {history.length === 1 ? "draft" : "drafts"}
-                  </span>
-                  <span className="inline-flex items-center gap-2">
-                    <span className="summary-dot" aria-hidden="true" />
-                    OLX &amp; Facebook Extension Ready
-                  </span>
-                </div>
-                <div className="mt-6">
-                  <SpatialPillButton
-                    variant="luminous"
-                    onClick={onStartListing}
-                  >
-                    Start a listing
-                  </SpatialPillButton>
-                </div>
-              </div>
-            </SpatialGlassCard>
+            <h1 className="lusion-hero-headline">
+              <KineticDecodeText text="We turn product photos into live marketplace listings." />
+            </h1>
+            <div className="lusion-hero-strip">
+              <LusionPillButton variant="cobalt" onClick={onStartListing}>
+                Drop photos / Start
+              </LusionPillButton>
+              <span className="lusion-hero-value">
+                Portfolio <strong>{combinedValue}</strong>
+              </span>
+              <span className="lusion-hero-status">
+                <span className="summary-dot" aria-hidden="true" />
+                OLX · FB Extension Ready
+              </span>
+            </div>
+            <LusionCrosshairRail label="SCROLL OR SWIPE TO EXPLORE" />
           </section>
 
-          <section className="spatial-bento" aria-label="Recent listings">
+          <section
+            id="lusion-archive"
+            className="lusion-archive"
+            aria-label="Saved listings"
+          >
+            <div className="lusion-archive-head">
+              <h2>03 / SAVED LISTINGS</h2>
+              <span>
+                {history.length} {history.length === 1 ? "draft" : "drafts"}
+              </span>
+              <div className="lusion-archive-controls">
+                <button
+                  type="button"
+                  aria-label="Scroll listings back"
+                  onClick={() =>
+                    archiveTrackRef.current?.scrollBy({
+                      left: -440,
+                      behavior: "smooth",
+                    })
+                  }
+                >
+                  ←
+                </button>
+                <button
+                  type="button"
+                  aria-label="Scroll listings forward"
+                  onClick={() =>
+                    archiveTrackRef.current?.scrollBy({
+                      left: 440,
+                      behavior: "smooth",
+                    })
+                  }
+                >
+                  →
+                </button>
+              </div>
+            </div>
             {history.length === 0 ? (
               <p className="spatial-empty">
                 No drafts yet — drop a photo above to create your first
                 listing.
               </p>
             ) : (
-              history.map((item) => {
-                const itemScore = evaluateListingHealth(
-                  item.listing,
-                  item.details,
-                ).score;
-                return (
-                  <SpatialGlassCard
-                    key={item.id}
-                    onClick={() => onOpenListing(item)}
-                  >
-                    <div className="cursor-pointer">
+              <div className="lusion-archive-track" ref={archiveTrackRef}>
+                {history.map((item) => {
+                  const itemScore = evaluateListingHealth(
+                    item.listing,
+                    item.details,
+                  ).score;
+                  return (
+                    <LusionTiltSurface
+                      key={item.id}
+                      className="lusion-archive-tile"
+                      onClick={() => onOpenListing(item)}
+                    >
                       {item.imageSrcs[0] ? (
                         <img
                           className="aspect-[16/10] w-full object-cover"
@@ -238,35 +258,40 @@ export function Dashboard({
                           alt=""
                         />
                       ) : (
-                        <div className="aspect-[16/10] w-full bg-white/[0.04]" />
+                        <div className="aspect-[16/10] w-full bg-black/[0.04]" />
                       )}
-                      <div className="px-4 pt-3">
-                        <div className="truncate text-sm font-semibold text-white">
+                      <div className="px-5 pb-5 pt-4">
+                        <div className="truncate text-base font-semibold text-[#111114]">
                           {item.listing.productName || "Untitled product"}
                         </div>
                         <div className="mt-2 flex items-center justify-between gap-2">
                           <span className="recent-score-pill">
                             {itemScore}% ready
                           </span>
-                          <span className="text-sm tabular-nums text-cyan-300">
+                          <span className="text-sm font-semibold tabular-nums text-[#111114]">
                             {formatPrice(item.listing.suggestedPrice) ||
                               "No price"}
                           </span>
                         </div>
+                        <div className="mt-3">
+                          <LusionPillButton
+                            variant="light"
+                            onClick={() => onOpenListing(item)}
+                          >
+                            Open in studio →
+                          </LusionPillButton>
+                        </div>
                       </div>
-                      <div className="px-4 pb-4 pt-1 text-sm text-cyan-300 opacity-0 transition-opacity duration-300 group-hover:opacity-100">
-                        Open in studio →
-                      </div>
-                    </div>
-                  </SpatialGlassCard>
-                );
-              })
+                    </LusionTiltSurface>
+                  );
+                })}
+              </div>
             )}
           </section>
         </>
       )}
 
-      {uiVersion === "spatial" && (
+      {uiVersion === "lusion" && (
         <>
           <section className="kpi-strip" aria-label="Workspace summary">
             <div className="kpi-card">
@@ -621,7 +646,7 @@ export function Dashboard({
                         ·
                       </span>
                       {item.listing.category || "Uncategorised"} ·{" "}
-                      {uiVersion === "spatial"
+                      {uiVersion === "lusion"
                         ? relativeTime(item.generatedAt)
                         : timeLabel(item.generatedAt)}
                     </span>

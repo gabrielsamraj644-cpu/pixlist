@@ -1,7 +1,7 @@
 /* ===========================================================================
    Shared scale tokens + Frost mirrors of the JOB1 size trims + theme fade.
    Loaded between index.css (Frost icy base) and workbench.css (Ledger, scoped
-   under html[data-ui="spatial"]). Small text floor stays 13px everywhere.
+   under html[data-ui="lusion"]). Small text floor stays 13px everywhere.
    =========================================================================== */
 
 :root {
@@ -358,7 +358,7 @@ html[data-ui="frost"][data-theme="light"] .wordmark-name {
   color: var(--ink);
 }
 
-html[data-ui="spatial"] .wordmark-name {
+html[data-ui="lusion"] .wordmark-name {
   font-family: "Plus Jakarta Sans", Inter, "Segoe UI", sans-serif;
   letter-spacing: -0.02em;
 }
@@ -380,7 +380,7 @@ html[data-ui="frost"][data-theme="light"] .wordmark-sub {
   color: var(--ink-3);
 }
 
-html[data-ui="spatial"] .wordmark-sub {
+html[data-ui="lusion"] .wordmark-sub {
   font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
   font-weight: 700;
   text-transform: uppercase;
@@ -646,12 +646,12 @@ html[data-ui] .main-shell.is-route-incoming .page-content {
 }
 
 /* No Frost colours leaking into Ledger nav fades (and vice versa) --------- */
-html[data-ui="spatial"] .main-shell::before {
+html[data-ui="lusion"] .main-shell::before {
   background: var(--bg);
   background-image: none;
 }
 
-html[data-ui="spatial"] body {
+html[data-ui="lusion"] body {
   background-color: var(--bg);
 }
 
@@ -733,18 +733,18 @@ html[data-ui="frost"] .quickstart-card {
 }
 
 /* Spatial: the WebGL canvas owns the background — shells stay transparent - */
-html[data-ui="spatial"] body,
-html[data-ui="spatial"] #root,
-html[data-ui="spatial"] .app-shell,
-html[data-ui="spatial"] .app-body,
-html[data-ui="spatial"] .main-shell,
-html[data-ui="spatial"] .page-content {
+html[data-ui="lusion"] body,
+html[data-ui="lusion"] #root,
+html[data-ui="lusion"] .app-shell,
+html[data-ui="lusion"] .app-body,
+html[data-ui="lusion"] .main-shell,
+html[data-ui="lusion"] .page-content {
   background-color: transparent !important;
   background-image: none !important;
 }
 
-html[data-ui="spatial"] .main-shell,
-html[data-ui="spatial"] .page-content {
+html[data-ui="lusion"] .main-shell,
+html[data-ui="lusion"] .page-content {
   position: relative;
   z-index: 10;
 }
@@ -753,4 +753,181 @@ html[data-ui="spatial"] .page-content {
 .recent-extras,
 .recent-open {
   display: none;
+}
+
+
+/* Lusion pills: unlayered colours win over the layered text-white utility
+   (lost against button{color:inherit} in index.css) ----------------------- */
+.lusion-pill-dark {
+  background-color: #111114;
+  color: #ffffff;
+}
+.lusion-pill-dark:hover {
+  background-color: #1a38fa;
+}
+.lusion-pill-cobalt {
+  background-color: #1a38fa;
+  color: #ffffff;
+}
+.lusion-pill-cobalt:hover {
+  background-color: #111114;
+}
+.lusion-pill-light {
+  background-color: rgba(255, 255, 255, 0.9);
+  color: #111114;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
+}
+.lusion-pill-light:hover {
+  background-color: #111114;
+  color: #ffffff;
+}
+
+/* Lusion: hex arbitrary utilities this Tailwind build does not generate --- */
+.bg-\[\#1A38FA\] {
+  background-color: #1a38fa;
+}
+.bg-\[\#111114\] {
+  background-color: #111114;
+}
+.hover\:bg-\[\#111114\]:hover {
+  background-color: #111114;
+}
+.hover\:bg-\[\#1A38FA\]:hover {
+  background-color: #1a38fa;
+}
+.text-\[\#111114\] {
+  color: #111114;
+}
+.text-\[\#111114\]\/60 {
+  color: rgba(17, 17, 20, 0.6);
+}
+.text-\[\#111114\]\/80 {
+  color: rgba(17, 17, 20, 0.8);
+}
+.hover\:border-\[\#38BDF8\]\/50:hover {
+  border-color: rgba(56, 189, 248, 0.5);
+}
+.kinetic-heading {
+  color: #111114;
+}
+
+/* Lusion shell: no sidebar/topbar chrome, floating header + dot rail ------ */
+html[data-ui="lusion"] .sidebar {
+  display: none;
+}
+html[data-ui="lusion"] .topbar {
+  display: none;
+}
+html[data-ui="lusion"] .app-body {
+  padding-left: 0;
+}
+html[data-ui="lusion"] {
+  scroll-snap-type: y proximity;
+}
+
+.lusion-header {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 24px 40px;
+  pointer-events: none;
+}
+
+.lusion-header > * {
+  pointer-events: auto;
+}
+
+.lusion-brand {
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  color: #111114;
+}
+
+.lusion-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.lusion-dotrail {
+  position: fixed;
+  right: 18px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.lusion-dotrail button {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  border: 1px solid rgba(17, 17, 20, 0.15);
+  background: rgba(255, 255, 255, 0.75);
+  backdrop-filter: blur(8px);
+  font-size: 11px;
+  font-weight: 700;
+  color: #111114;
+  cursor: pointer;
+}
+
+.lusion-dotrail button.is-active {
+  background: #111114;
+  color: #ffffff;
+  border-color: #111114;
+}
+
+.lusion-menu {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 22px;
+  background: linear-gradient(160deg, #eceef2, #dfe6ff);
+}
+
+.lusion-menu-close {
+  position: absolute;
+  top: 22px;
+  right: 28px;
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  border: 1px solid rgba(17, 17, 20, 0.15);
+  background: rgba(255, 255, 255, 0.85);
+  font-size: 22px;
+  color: #111114;
+  cursor: pointer;
+}
+
+.lusion-menu-link {
+  background: none;
+  border: none;
+  font-size: 30px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: #111114;
+  cursor: pointer;
+  padding: 6px 12px;
+}
+
+.lusion-menu-link:hover {
+  color: #1a38fa;
+}
+
+@media (max-width: 640px) {
+  .lusion-header {
+    padding: 18px 20px;
+  }
 }
