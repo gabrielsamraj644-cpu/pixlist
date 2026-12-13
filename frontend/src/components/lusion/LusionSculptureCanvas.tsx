@@ -1,22 +1,262 @@
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 
-function createSculptedCross(
-  material: THREE.Material,
-  armLength = 1.1,
-  radius = 0.24
-): THREE.Group {
+function createRoundedRectShape(width: number, height: number, radius: number) {
+  const shape = new THREE.Shape();
+  const x = -width / 2;
+  const y = -height / 2;
+  shape.moveTo(x + radius, y);
+  shape.lineTo(x + width - radius, y);
+  shape.quadraticCurveTo(x + width, y, x + width, y + radius);
+  shape.lineTo(x + width, y + height - radius);
+  shape.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
+  shape.lineTo(x + radius, y + height);
+  shape.quadraticCurveTo(x, y + height, x, y + height - radius);
+  shape.lineTo(x, y + radius);
+  shape.quadraticCurveTo(x, y, x + radius, y);
+  return shape;
+}
+
+function createExtrudedPlate(
+  width: number,
+  height: number,
+  depth: number,
+  radius: number,
+  bevel = 0.025
+) {
+  const shape = createRoundedRectShape(width, height, radius);
+  const geo = new THREE.ExtrudeGeometry(shape, {
+    depth,
+    bevelEnabled: true,
+    bevelThickness: bevel,
+    bevelSize: bevel,
+    bevelSegments: 6,
+    curveSegments: 24,
+  });
+  geo.center();
+  return geo;
+}
+
+interface StudioMaterials {
+  obsidian: THREE.MeshPhysicalMaterial;
+  cobalt: THREE.MeshPhysicalMaterial;
+  pearl: THREE.MeshPhysicalMaterial;
+  glass: THREE.MeshPhysicalMaterial;
+  chrome: THREE.MeshStandardMaterial;
+  leather: THREE.MeshPhysicalMaterial;
+}
+
+// 1. Flagship Smartphone (Obsidian chassis + Glass screen + Triple Camera Plateau)
+function createSmartphoneModel(mats: StudioMaterials): THREE.Group {
   const group = new THREE.Group();
-  const geo = new THREE.CapsuleGeometry(radius, armLength, 24, 48);
 
-  const axisY = new THREE.Mesh(geo, material);
-  const axisX = new THREE.Mesh(geo, material);
-  axisX.rotation.z = Math.PI / 2;
-  const axisZ = new THREE.Mesh(geo, material);
-  axisZ.rotation.x = Math.PI / 2;
+  const body = new THREE.Mesh(
+    createExtrudedPlate(0.86, 1.72, 0.06, 0.14, 0.022),
+    mats.obsidian
+  );
+  group.add(body);
 
-  group.add(axisY, axisX, axisZ);
+  // Glossy front glass display
+  const screen = new THREE.Mesh(
+    createExtrudedPlate(0.78, 1.62, 0.01, 0.1, 0.004),
+    mats.glass
+  );
+  screen.position.z = 0.052;
+  group.add(screen);
+
+  // Subtle Electric Cobalt top pill / accent on front
+  const island = new THREE.Mesh(
+    createExtrudedPlate(0.22, 0.055, 0.008, 0.025, 0.002),
+    mats.cobalt
+  );
+  island.position.set(0, 0.68, 0.062);
+  group.add(island);
+
+  // Rear camera island
+  const camBump = new THREE.Mesh(
+    createExtrudedPlate(0.38, 0.4, 0.025, 0.08, 0.01),
+    mats.obsidian
+  );
+  camBump.position.set(-0.16, 0.52, -0.065);
+  group.add(camBump);
+
+  // 3 precision lenses with cobalt metallic rings
+  const lensOffsets = [
+    [-0.24, 0.61],
+    [-0.24, 0.43],
+    [-0.08, 0.52],
+  ];
+  const ringGeo = new THREE.CylinderGeometry(0.065, 0.065, 0.032, 32);
+  const opticGeo = new THREE.CylinderGeometry(0.048, 0.048, 0.036, 32);
+
+  lensOffsets.forEach(([lx, ly]) => {
+    const ring = new THREE.Mesh(ringGeo, mats.cobalt);
+    ring.rotation.x = Math.PI / 2;
+    ring.position.set(lx, ly, -0.09);
+    group.add(ring);
+
+    const optic = new THREE.Mesh(opticGeo, mats.glass);
+    optic.rotation.x = Math.PI / 2;
+    optic.position.set(lx, ly, -0.093);
+    group.add(optic);
+  });
+
+  return group;
+}
+
+// 2. Sleek Open Ultrabook Laptop (Satin Obsidian/Titanium + Angled Glass Display)
+function createLaptopModel(mats: StudioMaterials): THREE.Group {
+  const group = new THREE.Group();
+
+  // Base deck
+  const base = new THREE.Mesh(
+    createExtrudedPlate(1.95, 1.32, 0.035, 0.08, 0.014),
+    mats.obsidian
+  );
+  base.rotation.x = Math.PI / 2;
+  group.add(base);
+
+  // Recessed keyboard deck + trackpad
+  const kbWell = new THREE.Mesh(
+    createExtrudedPlate(1.62, 0.62, 0.01, 0.03, 0.003),
+    mats.glass
+  );
+  kbWell.rotation.x = Math.PI / 2;
+  kbWell.position.set(0, 0.032, -0.14);
+  group.add(kbWell);
+
+  const trackpad = new THREE.Mesh(
+    createExtrudedPlate(0.56, 0.36, 0.008, 0.025, 0.002),
+    mats.chrome
+  );
+  trackpad.rotation.x = Math.PI / 2;
+  trackpad.position.set(0, 0.031, 0.36);
+  group.add(trackpad);
+
+  // Hinged display lid angled open (~108 degrees)
+  const hinge = new THREE.Group();
+  hinge.position.set(0, 0.02, -0.64);
+  hinge.rotation.x = -0.32;
+
+  const lid = new THREE.Mesh(
+    createExtrudedPlate(1.95, 1.28, 0.022, 0.07, 0.01),
+    mats.obsidian
+  );
+  lid.position.set(0, 0.65, 0);
+  hinge.add(lid);
+
+  const display = new THREE.Mesh(
+    createExtrudedPlate(1.82, 1.15, 0.008, 0.03, 0.002),
+    mats.glass
+  );
+  display.position.set(0, 0.65, 0.022);
+  hinge.add(display);
+
+  // Minimalist Electric Cobalt emblem bar on rear of lid
+  const logoDot = new THREE.Mesh(
+    new THREE.SphereGeometry(0.085, 24, 24),
+    mats.cobalt
+  );
+  logoDot.scale.set(1, 1, 0.25);
+  logoDot.position.set(0, 0.66, -0.025);
+  hinge.add(logoDot);
+
+  group.add(hinge);
+  return group;
+}
+
+// 3. Structured Designer Leather Bag (Obsidian Leather + Twin Handles + Cobalt Clasp)
+function createBagModel(mats: StudioMaterials): THREE.Group {
+  const group = new THREE.Group();
+
+  // Tapered luxury bag silhouette
+  const bagShape = new THREE.Shape();
+  bagShape.moveTo(-0.62, -0.45);
+  bagShape.lineTo(0.62, -0.45);
+  bagShape.quadraticCurveTo(0.68, -0.45, 0.66, -0.36);
+  bagShape.lineTo(0.56, 0.42);
+  bagShape.quadraticCurveTo(0.54, 0.5, 0.44, 0.5);
+  bagShape.lineTo(-0.44, 0.5);
+  bagShape.quadraticCurveTo(-0.54, 0.5, -0.56, 0.42);
+  bagShape.lineTo(-0.66, -0.36);
+  bagShape.quadraticCurveTo(-0.68, -0.45, -0.62, -0.45);
+
+  const bodyGeo = new THREE.ExtrudeGeometry(bagShape, {
+    depth: 0.34,
+    bevelEnabled: true,
+    bevelThickness: 0.06,
+    bevelSize: 0.05,
+    bevelSegments: 8,
+    curveSegments: 24,
+  });
+  bodyGeo.center();
+
+  const body = new THREE.Mesh(bodyGeo, mats.leather);
+  group.add(body);
+
+  // Front flap accent
+  const flap = new THREE.Mesh(
+    createExtrudedPlate(0.94, 0.34, 0.04, 0.07, 0.015),
+    mats.obsidian
+  );
+  flap.position.set(0, 0.24, 0.22);
+  group.add(flap);
+
+  // Electric Cobalt designer clasp hardware
+  const clasp = new THREE.Mesh(
+    createExtrudedPlate(0.16, 0.22, 0.05, 0.04, 0.01),
+    mats.cobalt
+  );
+  clasp.position.set(0, 0.08, 0.26);
+  group.add(clasp);
+
+  // Twin curved top handles
+  const handleGeo = new THREE.TorusGeometry(0.24, 0.036, 20, 48, Math.PI);
+  const frontHandle = new THREE.Mesh(handleGeo, mats.obsidian);
+  frontHandle.position.set(0, 0.5, 0.12);
+  group.add(frontHandle);
+
+  const rearHandle = new THREE.Mesh(handleGeo, mats.obsidian);
+  rearHandle.position.set(0, 0.5, -0.12);
+  group.add(rearHandle);
+
+  return group;
+}
+
+// 4. Sculptural Over-Ear Studio Headphones (Pearl + Cobalt Earcups + Obsidian Cushions)
+function createHeadphonesModel(mats: StudioMaterials): THREE.Group {
+  const group = new THREE.Group();
+
+  // Curved headband
+  const band = new THREE.Mesh(
+    new THREE.TorusGeometry(0.68, 0.065, 24, 64, Math.PI * 1.06),
+    mats.pearl
+  );
+  band.rotation.z = -Math.PI * 0.03;
+  group.add(band);
+
+  const cupGeo = new THREE.CylinderGeometry(0.26, 0.24, 0.16, 36);
+  const cushionGeo = new THREE.TorusGeometry(0.21, 0.075, 20, 40);
+
+  [-1, 1].forEach((side) => {
+    const ear = new THREE.Group();
+    ear.position.set(side * 0.66, -0.06, 0);
+    ear.rotation.z = side * -0.14;
+
+    const shell = new THREE.Mesh(cupGeo, mats.cobalt);
+    shell.rotation.z = Math.PI / 2;
+    ear.add(shell);
+
+    const cushion = new THREE.Mesh(cushionGeo, mats.leather);
+    cushion.rotation.y = Math.PI / 2;
+    cushion.position.x = side * -0.09;
+    ear.add(cushion);
+
+    group.add(ear);
+  });
+
   return group;
 }
 
@@ -37,9 +277,9 @@ export function LusionSculptureCanvas() {
       34,
       window.innerWidth / window.innerHeight,
       0.1,
-      50
+      60
     );
-    camera.position.set(0, 0, 8.2);
+    camera.position.set(0, 0, 8.6);
 
     const renderer = new THREE.WebGLRenderer({
       antialias: true,
@@ -53,81 +293,130 @@ export function LusionSculptureCanvas() {
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     container.appendChild(renderer.domElement);
 
-    // Real Cinema4D-style studio softbox reflections via PMREM RoomEnvironment
     const pmrem = new THREE.PMREMGenerator(renderer);
     const envTarget = pmrem.fromScene(new RoomEnvironment(), 0.04);
     scene.environment = envTarget.texture;
 
-    // 3-point studio lighting
-    const keyLight = new THREE.DirectionalLight(0xffffff, 1.8);
+    const keyLight = new THREE.DirectionalLight(0xffffff, 1.9);
     keyLight.position.set(-4, 6, 5);
     scene.add(keyLight);
 
-    const rimLight = new THREE.DirectionalLight(0xdbeafe, 1.2);
+    const rimLight = new THREE.DirectionalLight(0xdbeafe, 1.25);
     rimLight.position.set(5, -3, 3);
     scene.add(rimLight);
 
-    const cobaltFill = new THREE.PointLight(0x1a38fa, 2.2, 16);
-    cobaltFill.position.set(2.5, 0.5, 4);
+    const cobaltFill = new THREE.PointLight(0x1a38fa, 2.0, 18);
+    cobaltFill.position.set(2.8, 0.6, 4.2);
     scene.add(cobaltFill);
 
-    // Flagship PBR Clearcoat Materials
-    const obsidianMat = new THREE.MeshPhysicalMaterial({
-      color: 0x121318,
-      roughness: 0.14,
-      metalness: 0.18,
-      clearcoat: 1.0,
-      clearcoatRoughness: 0.06,
-      envMapIntensity: 1.45,
-    });
-
-    const cobaltMat = new THREE.MeshPhysicalMaterial({
-      color: 0x1a38fa,
-      roughness: 0.16,
-      metalness: 0.1,
-      clearcoat: 1.0,
-      clearcoatRoughness: 0.07,
-      envMapIntensity: 1.4,
-    });
-
-    const pearlMat = new THREE.MeshPhysicalMaterial({
-      color: 0xf4f5f8,
-      roughness: 0.22,
-      metalness: 0.04,
-      clearcoat: 0.7,
-      clearcoatRoughness: 0.14,
-      envMapIntensity: 1.1,
-    });
+    const mats: StudioMaterials = {
+      obsidian: new THREE.MeshPhysicalMaterial({
+        color: 0x14151b,
+        roughness: 0.16,
+        metalness: 0.25,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.07,
+        envMapIntensity: 1.45,
+      }),
+      leather: new THREE.MeshPhysicalMaterial({
+        color: 0x111216,
+        roughness: 0.36,
+        metalness: 0.06,
+        clearcoat: 0.45,
+        clearcoatRoughness: 0.28,
+        envMapIntensity: 1.15,
+      }),
+      cobalt: new THREE.MeshPhysicalMaterial({
+        color: 0x1a38fa,
+        roughness: 0.15,
+        metalness: 0.14,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.06,
+        envMapIntensity: 1.45,
+      }),
+      pearl: new THREE.MeshPhysicalMaterial({
+        color: 0xf4f5f8,
+        roughness: 0.2,
+        metalness: 0.05,
+        clearcoat: 0.8,
+        clearcoatRoughness: 0.12,
+        envMapIntensity: 1.15,
+      }),
+      glass: new THREE.MeshPhysicalMaterial({
+        color: 0x090b12,
+        roughness: 0.05,
+        metalness: 0.1,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.03,
+        envMapIntensity: 1.8,
+      }),
+      chrome: new THREE.MeshStandardMaterial({
+        color: 0x2b2e38,
+        roughness: 0.22,
+        metalness: 0.85,
+      }),
+    };
 
     const rootGroup = new THREE.Group();
     scene.add(rootGroup);
 
-    // Sculptural cluster matching Lusion's composition
-    const heroCobalt = createSculptedCross(cobaltMat, 1.15, 0.27);
-    heroCobalt.position.set(1.35, -0.15, 0.35);
+    // Build floating studio product fleet
+    const phone = createSmartphoneModel(mats);
+    phone.position.set(1.95, 0.1, 0.35);
+    phone.scale.setScalar(1.08);
 
-    const heroObsidian = createSculptedCross(obsidianMat, 1.05, 0.25);
-    heroObsidian.position.set(-1.75, 0.35, -0.1);
+    const laptop = createLaptopModel(mats);
+    laptop.position.set(-2.15, 0.4, -0.25);
+    laptop.scale.setScalar(0.95);
 
-    const topRightObsidian = createSculptedCross(obsidianMat, 0.75, 0.19);
-    topRightObsidian.position.set(3.15, 1.55, -1.1);
+    const bag = createBagModel(mats);
+    bag.position.set(-2.65, -1.55, -0.45);
+    bag.scale.setScalar(0.95);
 
-    const bottomLeftCobalt = new THREE.Mesh(
-      new THREE.CapsuleGeometry(0.26, 0.85, 24, 48),
-      cobaltMat
-    );
-    bottomLeftCobalt.position.set(-2.95, -1.65, -0.7);
+    const headphones = createHeadphonesModel(mats);
+    headphones.position.set(2.85, 1.55, -1.05);
+    headphones.scale.setScalar(0.9);
 
-    const rearPearl = createSculptedCross(pearlMat, 0.85, 0.22);
-    rearPearl.position.set(-0.1, 1.75, -1.5);
+    // Optional Jacket/Accessory slot (auto-loads `/models/jacket.glb` if placed in `public/models/`)
+    const jacketSlot = new THREE.Group();
+    jacketSlot.position.set(0.1, 1.85, -1.45);
+    const fallbackMiniPhone = createSmartphoneModel(mats);
+    fallbackMiniPhone.scale.setScalar(0.68);
+    jacketSlot.add(fallbackMiniPhone);
 
-    rootGroup.add(
-      heroCobalt,
-      heroObsidian,
-      topRightObsidian,
-      bottomLeftCobalt,
-      rearPearl
-    );
+    rootGroup.add(phone, laptop, bag, headphones, jacketSlot);
+
+    // Silently check for user-supplied `public/models/jacket.glb` (for realistic black leather jacket mesh)
+    let cancelled = false;
+    fetch("/models/jacket.glb", { method: "HEAD" })
+      .then((res) => {
+        const contentType = res.headers.get("content-type") || "";
+        if (!res.ok || contentType.includes("text/html") || cancelled) return;
+        const loader = new GLTFLoader();
+        loader.load("/models/jacket.glb", (gltf) => {
+          if (cancelled) return;
+          const model = gltf.scene;
+          const box = new THREE.Box3().setFromObject(model);
+          const size = new THREE.Vector3();
+          const center = new THREE.Vector3();
+          box.getSize(size);
+          box.getCenter(center);
+          const maxDim = Math.max(size.x, size.y, size.z) || 1;
+          model.scale.setScalar(1.85 / maxDim);
+          model.position.sub(center.multiplyScalar(1.85 / maxDim));
+          model.traverse((child) => {
+            if ((child as THREE.Mesh).isMesh) {
+              (child as THREE.Mesh).material = mats.leather;
+            }
+          });
+          jacketSlot.clear();
+          jacketSlot.position.set(2.55, -1.35, -0.35);
+          jacketSlot.add(model);
+        });
+      })
+      .catch(() => {
+        // Keep clean procedural studio cluster if no custom .glb is present
+      });
 
     const mouse = { tx: 0, ty: 0, cx: 0, cy: 0 };
     let smoothScroll = 0;
@@ -153,7 +442,6 @@ export function LusionSculptureCanvas() {
     const animate = () => {
       const t = clock.getElapsedTime();
 
-      // Read native scroll directly (zero React re-renders!)
       const maxScroll = Math.max(
         1,
         document.documentElement.scrollHeight - window.innerHeight
@@ -164,32 +452,52 @@ export function LusionSculptureCanvas() {
       mouse.cx += (mouse.tx - mouse.cx) * 0.05;
       mouse.cy += (mouse.ty - mouse.cy) * 0.05;
 
-      // Subtle camera parallax
       camera.position.x = mouse.cx * 0.45;
       camera.position.y = mouse.cy * 0.35;
       camera.lookAt(0, 0, 0);
 
-      // Part sculptures cleanly outward during Stage 02 (middle of page) so forms stay clear
+      // Part products gracefully outward in Stage 02 so forms remain clean & readable
       const studioSpread = Math.sin(smoothScroll * Math.PI);
 
-      heroCobalt.position.x = 1.35 + studioSpread * 2.2;
-      heroCobalt.position.y = -0.15 + Math.cos(t * 0.7) * 0.16 - smoothScroll * 0.5;
-      heroCobalt.rotation.set(t * 0.28 + smoothScroll * 2.1, t * 0.36, 0.4);
+      // Phone (right hero)
+      phone.position.x = 1.95 + studioSpread * 2.1;
+      phone.position.y = 0.05 + Math.cos(t * 0.7) * 0.15 - smoothScroll * 0.45;
+      phone.rotation.set(
+        0.18 + Math.sin(t * 0.5) * 0.12,
+        -0.55 + t * 0.28 + smoothScroll * 2.2,
+        -0.14
+      );
 
-      heroObsidian.position.x = -1.75 - studioSpread * 2.1;
-      heroObsidian.position.y = 0.35 + Math.sin(t * 0.8) * 0.15 + smoothScroll * 0.4;
-      heroObsidian.rotation.set(-t * 0.24, t * 0.32 + smoothScroll * 1.8, -0.35);
+      // Laptop (left hero)
+      laptop.position.x = -2.15 - studioSpread * 2.2;
+      laptop.position.y = 0.35 + Math.sin(t * 0.75) * 0.14 + smoothScroll * 0.35;
+      laptop.rotation.set(
+        0.24 + Math.cos(t * 0.45) * 0.08,
+        0.52 - t * 0.2 + smoothScroll * 1.6,
+        0.12
+      );
 
-      topRightObsidian.position.x = 3.15 + studioSpread * 1.1;
-      topRightObsidian.position.y = 1.55 + Math.sin(t * 0.9 + 1.2) * 0.12;
-      topRightObsidian.rotation.set(t * 0.35, -t * 0.25, t * 0.15);
+      // Structured Bag (bottom left)
+      bag.position.x = -2.65 - studioSpread * 1.1;
+      bag.position.y = -1.55 + Math.cos(t * 0.8 + 0.9) * 0.14;
+      bag.rotation.set(
+        0.12,
+        0.4 + Math.sin(t * 0.4) * 0.35 + smoothScroll * 1.5,
+        -0.08
+      );
 
-      bottomLeftCobalt.position.x = -2.95 - studioSpread * 1.0;
-      bottomLeftCobalt.position.y = -1.65 + Math.cos(t * 0.75 + 0.8) * 0.14;
-      bottomLeftCobalt.rotation.set(0.7, t * 0.3, t * 0.45 + smoothScroll * 1.5);
+      // Headphones (top right)
+      headphones.position.x = 2.85 + studioSpread * 1.15;
+      headphones.position.y = 1.55 + Math.sin(t * 0.85 + 1.4) * 0.13;
+      headphones.rotation.set(
+        0.2,
+        -0.45 + t * 0.25,
+        0.18 + Math.cos(t * 0.5) * 0.08
+      );
 
-      rearPearl.position.y = 1.75 + Math.sin(t * 0.6 + 2.0) * 0.12 - smoothScroll * 0.9;
-      rearPearl.rotation.set(t * 0.2, -t * 0.25, 0.5);
+      // Jacket / Rear slot
+      jacketSlot.position.y = 1.85 + Math.sin(t * 0.6 + 2.0) * 0.12 - smoothScroll * 0.85;
+      jacketSlot.rotation.set(0.15, t * 0.24 + smoothScroll * 1.4, -0.1);
 
       renderer.render(scene, camera);
       if (!reduced) rafId = requestAnimationFrame(animate);
@@ -203,17 +511,18 @@ export function LusionSculptureCanvas() {
     }
 
     return () => {
+      cancelled = true;
       cancelAnimationFrame(rafId);
       window.removeEventListener("mousemove", onMouseMove);
       window.removeEventListener("resize", onResize);
+      rootGroup.traverse((obj) => {
+        if ((obj as THREE.Mesh).isMesh) {
+          (obj as THREE.Mesh).geometry?.dispose();
+        }
+      });
+      Object.values(mats).forEach((m) => m.dispose());
       envTarget.dispose();
       pmrem.dispose();
-      rootGroup.traverse((obj) => {
-        if (obj instanceof THREE.Mesh) obj.geometry.dispose();
-      });
-      obsidianMat.dispose();
-      cobaltMat.dispose();
-      pearlMat.dispose();
       renderer.dispose();
       if (renderer.domElement.parentNode === container) {
         container.removeChild(renderer.domElement);
