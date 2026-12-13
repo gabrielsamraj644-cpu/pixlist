@@ -51,23 +51,31 @@ const FRAGMENT_SHADER = `
     p.xz *= rot(m.x * 0.28);
     p.yz *= rot(-m.y * 0.22);
 
+    // Scroll choreography: sculptures frame the hero at the top, part to
+    // the edges through the studio (calm negative space), sweep back in
+    // the archive. spread peaks mid-page and partially relaxes at the end.
+    float spread = smoothstep(0.15, 0.55, u_scroll) * (1.0 - smoothstep(0.65, 0.95, u_scroll) * 0.45);
+
     vec2 res = vec2(100.0, -1.0);
 
-    // 1. Center-left glossy obsidian cross (mat 0.0)
+    // 1. Center-left glossy obsidian cross (mat 0.0) — parts left on scroll
     vec3 p1 = p - vec3(-0.75, 0.15 + sin(t) * 0.12, 0.0);
-    p1.xy *= rot(t * 0.55 + 0.4);
+    p1.x += spread * 0.75;
+    p1.xy *= rot(t * 0.55 + 0.4 + u_scroll * 2.4);
     p1.xz *= rot(t * 0.35);
     res = opU(res, vec2(sdCross(p1, 0.52, 0.14, 0.09), 0.0));
 
-    // 2. Hero Electric Cobalt sculptural cross (mat 1.0)
+    // 2. Hero Electric Cobalt sculptural cross (mat 1.0) — parts right
     vec3 p2 = p - vec3(0.42, -0.08 + cos(t * 0.9) * 0.14, 0.22);
-    p2.xy *= rot(-t * 0.48 + 0.9);
+    p2.x -= spread * 0.85;
+    p2.xy *= rot(-t * 0.48 + 0.9 + u_scroll * 2.4);
     p2.yz *= rot(t * 0.42);
     res = opU(res, vec2(sdCross(p2, 0.56, 0.15, 0.1), 1.0));
 
-    // 3. Upper-right obsidian accent cross (mat 0.0)
+    // 3. Upper-right obsidian accent cross (mat 0.0) — drifts right, rotates
     vec3 p3 = p - vec3(1.55, 0.68 + sin(t * 1.1 + 1.4) * 0.1, -0.55);
-    p3.xz *= rot(t * 0.6);
+    p3.x -= spread * 0.45;
+    p3.xz *= rot(t * 0.6 + u_scroll * 2.4);
     p3.xy *= rot(-t * 0.3);
     res = opU(res, vec2(sdCross(p3, 0.38, 0.11, 0.07), 0.0));
 

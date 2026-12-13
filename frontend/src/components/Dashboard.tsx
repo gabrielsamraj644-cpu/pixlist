@@ -131,6 +131,14 @@ export function Dashboard({
 
   const animatedHistoryCount = useCountUp(history.length);
   const archiveTrackRef = useRef<HTMLDivElement | null>(null);
+  // Pointer drag-to-scroll on the archive track (clicks after a real drag
+  // are swallowed so tiles don't open mid-swipe).
+  const archiveDragRef = useRef({
+    down: false,
+    startX: 0,
+    startScroll: 0,
+    moved: 0,
+  });
   const pricedDrafts = history
     .map((item) => parsePriceNumbers(item.listing.suggestedPrice))
     .filter((numbers) => numbers.length > 0);
@@ -165,6 +173,7 @@ export function Dashboard({
       {uiVersion === "lusion" && (
         <>
           <section
+            id="lusion-hero"
             className="lusion-hero"
             aria-label="Create a listing"
             onDragOver={(event) => event.preventDefault()}
@@ -178,22 +187,34 @@ export function Dashboard({
               }
             }}
           >
-            <h1 className="lusion-hero-headline">
-              <KineticDecodeText text="We turn product photos into live marketplace listings." />
-            </h1>
-            <div className="lusion-hero-strip">
-              <LusionPillButton variant="cobalt" onClick={onStartListing}>
-                Drop photos / Start
-              </LusionPillButton>
-              <span className="lusion-hero-value">
-                Portfolio <strong>{combinedValue}</strong>
+            <div className="lusion-hero-veil" aria-hidden="true" />
+            <div className="lusion-hero-center">
+              <span className="lusion-hero-eyebrow">
+                AI RESALE ATELIER · OLX &amp; FB AUTOFILL
               </span>
-              <span className="lusion-hero-status">
-                <span className="summary-dot" aria-hidden="true" />
-                OLX · FB Extension Ready
-              </span>
+              <h1 className="lusion-hero-headline">
+                <KineticDecodeText text="We turn product photos into live marketplace listings." />
+              </h1>
+              <div className="lusion-hero-capsule">
+                <LusionPillButton variant="cobalt" onClick={onStartListing}>
+                  Start studio
+                </LusionPillButton>
+                <span className="lusion-hero-divider" aria-hidden="true" />
+                <span className="lusion-hero-value">
+                  <span className="lusion-hero-value-label">EST. VALUE</span>
+                  <strong>{combinedValue}</strong>
+                </span>
+                <span className="lusion-hero-divider" aria-hidden="true" />
+                <span className="lusion-hero-status">
+                  <span className="lusion-pulse-dot" aria-hidden="true" />
+                  Extension Ready
+                </span>
+              </div>
             </div>
-            <LusionCrosshairRail label="SCROLL OR SWIPE TO EXPLORE" />
+            <LusionCrosshairRail
+              label="SCROLL TO ENTER STUDIO"
+              onClick={onStartListing}
+            />
           </section>
 
           <section
@@ -202,8 +223,11 @@ export function Dashboard({
             aria-label="Saved listings"
           >
             <div className="lusion-archive-head">
-              <h2>03 / SAVED LISTINGS</h2>
-              <span>
+              <div>
+                <span className="lusion-archive-index">03 / ARCHIVE</span>
+                <h2 className="lusion-archive-title">Saved listings.</h2>
+              </div>
+              <span className="lusion-archive-count">
                 {history.length} {history.length === 1 ? "draft" : "drafts"}
               </span>
               <div className="lusion-archive-controls">
@@ -239,8 +263,43 @@ export function Dashboard({
                 listing.
               </p>
             ) : (
-              <div className="lusion-archive-track" ref={archiveTrackRef}>
-                {history.map((item) => {
+              <div
+                className="lusion-archive-track"
+                ref={archiveTrackRef}
+                data-native-scroll="true"
+                onPointerDown={(event) => {
+                  const track = archiveTrackRef.current;
+                  if (!track) return;
+                  archiveDragRef.current = {
+                    down: true,
+                    startX: event.clientX,
+                    startScroll: track.scrollLeft,
+                    moved: 0,
+                  };
+                }}
+                onPointerMove={(event) => {
+                  const drag = archiveDragRef.current;
+                  const track = archiveTrackRef.current;
+                  if (!drag.down || !track) return;
+                  const dx = event.clientX - drag.startX;
+                  drag.moved = Math.max(drag.moved, Math.abs(dx));
+                  track.scrollLeft = drag.startScroll - dx;
+                }}
+                onPointerUp={() => {
+                  archiveDragRef.current.down = false;
+                }}
+                onPointerLeave={() => {
+                  archiveDragRef.current.down = false;
+                }}
+                onClickCapture={(event) => {
+                  if (archiveDragRef.current.moved > 6) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    archiveDragRef.current.moved = 0;
+                  }
+                }}
+              >
+                {history.map((item, index) => {
                   const itemScore = evaluateListingHealth(
                     item.listing,
                     item.details,
@@ -251,36 +310,42 @@ export function Dashboard({
                       className="lusion-archive-tile"
                       onClick={() => onOpenListing(item)}
                     >
-                      {item.imageSrcs[0] ? (
-                        <img
-                          className="aspect-[16/10] w-full object-cover"
-                          src={item.imageSrcs[0]}
-                          alt=""
-                        />
-                      ) : (
-                        <div className="aspect-[16/10] w-full bg-black/[0.04]" />
-                      )}
-                      <div className="px-5 pb-5 pt-4">
-                        <div className="truncate text-base font-semibold text-[#111114]">
-                          {item.listing.productName || "Untitled product"}
-                        </div>
-                        <div className="mt-2 flex items-center justify-between gap-2">
-                          <span className="recent-score-pill">
-                            {itemScore}% ready
+                      <div className="lusion-tile-meta">
+                        <span className="lusion-tile-index">
+                          {String(index + 1).padStart(2, "0")}
+                        </span>
+                        {item.listing.category && (
+                          <span className="lusion-tile-category">
+                            {item.listing.category}
                           </span>
-                          <span className="text-sm font-semibold tabular-nums text-[#111114]">
+                        )}
+                        <span className="recent-score-pill">
+                          {itemScore}% ready
+                        </span>
+                      </div>
+                      <div className="lusion-tile-media">
+                        {item.imageSrcs[0] ? (
+                          <img src={item.imageSrcs[0]} alt="" draggable={false} />
+                        ) : (
+                          <div className="lusion-tile-media-empty" />
+                        )}
+                      </div>
+                      <div className="lusion-tile-foot">
+                        <div className="lusion-tile-info">
+                          <div className="lusion-tile-title">
+                            {item.listing.productName || "Untitled product"}
+                          </div>
+                          <div className="lusion-tile-price">
                             {formatPrice(item.listing.suggestedPrice) ||
                               "No price"}
-                          </span>
+                          </div>
                         </div>
-                        <div className="mt-3">
-                          <LusionPillButton
-                            variant="light"
-                            onClick={() => onOpenListing(item)}
-                          >
-                            Open in studio →
-                          </LusionPillButton>
-                        </div>
+                        <LusionPillButton
+                          variant="dark"
+                          onClick={() => onOpenListing(item)}
+                        >
+                          Open
+                        </LusionPillButton>
                       </div>
                     </LusionTiltSurface>
                   );

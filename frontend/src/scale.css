@@ -587,16 +587,6 @@ html[data-ui] .health-bar-fill {
   }
 }
 
-/* Smoother splash: expo-eased progress + fade (transform/opacity only) ----- */
-.intro-bar span {
-  animation-timing-function: var(--ease-out-expo);
-  animation-duration: 0.8s;
-}
-
-.intro-overlay {
-  animation-timing-function: var(--ease-out-expo);
-}
-
 /* Hover lift + press (transform/shadow only) + Frost reveal distance ----- */
 html[data-ui] .btn:not(:disabled):hover {
   transform: translateY(-2px);
@@ -758,6 +748,14 @@ html[data-ui="lusion"] .page-content {
 
 /* Lusion pills: unlayered colours win over the layered text-white utility
    (lost against button{color:inherit} in index.css) ----------------------- */
+.lusion-pill-dark,
+.lusion-pill-cobalt,
+.lusion-pill-light {
+  padding: 10px 20px;
+}
+.lusion-pill-lg {
+  padding: 14px 20px;
+}
 .lusion-pill-dark {
   background-color: #111114;
   color: #ffffff;
@@ -821,9 +819,7 @@ html[data-ui="lusion"] .topbar {
 html[data-ui="lusion"] .app-body {
   padding-left: 0;
 }
-html[data-ui="lusion"] {
-  scroll-snap-type: y proximity;
-}
+/* Lusion scrolls freely on window via useLusionScroll — no snap trapping. */
 
 .lusion-header {
   position: fixed;

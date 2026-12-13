@@ -109,16 +109,38 @@ export function LusionTiltSurface({
         transform: tilt,
         transition: "transform 280ms cubic-bezier(0.22, 1, 0.36, 1)",
       }}
-      className={`rounded-[26px] bg-white/90 border border-black/[0.06] shadow-[0_20px_50px_rgba(17,17,20,0.06)] ${className}`}
+      className={`lusion-tilt-surface ${className}`}
     >
       {children}
     </div>
   );
 }
 
-export function LusionCrosshairRail({ label = "SCROLL OR SWIPE TO EXPLORE" }: { label?: string }) {
+export function LusionCrosshairRail({
+  label = "SCROLL OR SWIPE TO EXPLORE",
+  onClick,
+}: {
+  label?: string;
+  onClick?: () => void;
+}) {
   return (
-    <div className="w-full px-6 sm:px-10 py-4 flex items-center justify-between text-[11px] font-medium uppercase tracking-[0.16em] text-[#111114]/60 select-none">
+    <div
+      onClick={onClick}
+      role={onClick ? "button" : undefined}
+      tabIndex={onClick ? 0 : undefined}
+      onKeyDown={
+        onClick
+          ? (event) => {
+              if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                onClick();
+              }
+            }
+          : undefined
+      }
+      style={onClick ? { cursor: "pointer" } : undefined}
+      className="w-full px-6 sm:px-10 py-4 flex items-center justify-between text-[11px] font-medium uppercase tracking-[0.16em] text-[#111114]/60 select-none"
+    >
       <span>+</span>
       <span className="hidden sm:inline">+</span>
       <span className="text-[#111114]/80">{label}</span>

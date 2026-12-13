@@ -397,6 +397,14 @@ export function UploadZone({
           onDragLeave={handleDragLeave}
           data-disabled={disabled || undefined}
         >
+          {uiVersion === "lusion" && (
+            <>
+              <span className="dz-cross dz-cross-tl" aria-hidden="true" />
+              <span className="dz-cross dz-cross-tr" aria-hidden="true" />
+              <span className="dz-cross dz-cross-bl" aria-hidden="true" />
+              <span className="dz-cross dz-cross-br" aria-hidden="true" />
+            </>
+          )}
           <div className="dropzone-icon" aria-hidden>
             <ImagePlus size={22} strokeWidth={1.6} />
           </div>

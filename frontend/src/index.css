@@ -4069,52 +4069,6 @@ textarea.input { resize: vertical; min-height: 80px; }
 .history-grid > [data-reveal]:nth-child(6) { transition-delay: 0.25s; }
 
 
-.intro-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 4000;
-  background: linear-gradient(180deg, #050d1d, #0a1e3c 60%, #14508f);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.intro-word {
-  font-family: var(--font-ui);
-  font-size: 34px;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  color: #ffffff;
-  text-align: center;
-  animation: pixlist-float 1.6s ease-in-out infinite;
-}
-.intro-bar {
-  width: 150px;
-  height: 3px;
-  background: var(--surface-soft);
-  border-radius: var(--r-pill);
-  overflow: hidden;
-  margin: 16px auto 0;
-}
-.intro-bar span {
-  display: block;
-  height: 100%;
-  background: var(--accent);
-  transform-origin: left;
-  animation: pixlist-load 0.65s ease forwards;
-}
-/* Failsafe: intro always dismisses itself even if JS state stalls. */
-@keyframes pixlist-intro-out {
-  from { opacity: 1; visibility: visible; }
-  to { opacity: 0; visibility: hidden; }
-}
-.intro-overlay {
-  animation: pixlist-intro-out 0.5s ease 1.15s forwards;
-}
-@keyframes pixlist-load {
-  from { transform: scaleX(0); }
-  to { transform: scaleX(1); }
-}
-
 .preview-media img {
   transition: transform 0.25s ease-out;
 }

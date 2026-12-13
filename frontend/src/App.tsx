@@ -30,6 +30,7 @@ import {
   LusionTiltSurface,
 } from "./components/lusion/LusionUI";
 import { KineticDecodeText } from "./components/lusion/LusionUI";
+import { useLusionScroll } from "./hooks/useLusionScroll";
 
 /** Tilt panel wrapper used only in Lusion mode (plain fragment otherwise). */
 function StagePanel({
@@ -175,9 +176,17 @@ function whenAssetsReady(): Promise<void> {
 }
 
 function initialUiVersion(): "frost" | "lusion" {
+  // Synchronous: index.html sets data-ui before first paint; localStorage
+  // is the fallback so React never renders the wrong theme for a frame.
   const rawUi = document.documentElement.dataset.ui;
-  const initial =
-    rawUi === "frost" || rawUi === "v1" ? "frost" : "lusion";
+  let stored: string | null = null;
+  try {
+    stored = window.localStorage.getItem("pixlist-theme-version");
+  } catch {
+    /* storage blocked: dataset/default decides */
+  }
+  const raw = rawUi || stored;
+  const initial = raw === "frost" || raw === "v1" ? "frost" : "lusion";
   document.documentElement.dataset.ui = initial;
   return initial;
 }
@@ -244,9 +253,6 @@ export default function App() {
   const [routeIncoming, setRouteIncoming] = useState(false);
   const routeTimerRefs = useRef<number[]>([]);
   const [detectedFields, setDetectedFields] = useState<string[]>([]);
-  const [introPhase, setIntroPhase] = useState<"show" | "hide" | "gone">(
-    "show",
-  );
   const [theme, setTheme] = useState<"dark" | "light">(() => {
     const initial = brightnessForVersion(initialUiVersion());
     document.documentElement.dataset.theme = initial;
@@ -287,7 +293,10 @@ export default function App() {
   const themeLoaderTimers = useRef<number[]>([]);
   const themeLoaderSeq = useRef(0);
   const [lusionMenuOpen, setLusionMenuOpen] = useState(false);
-  const [scrollProgress, setScrollProgress] = useState(0);
+  // Lusion inertial scroll (drives shader choreography + stage readout).
+  const { scrollProgress, activeStage, scrollToSection } = useLusionScroll(
+    uiVersion === "lusion",
+  );
 
   const handleSetUiVersion = useCallback((next: "frost" | "lusion") => {
     document.documentElement.dataset.ui = next;
@@ -337,29 +346,6 @@ export default function App() {
       ];
     });
   }, []);
-
-  // Lusion sculpture reacts to scroll position (0..1 across the page).
-  useEffect(() => {
-    if (uiVersion !== "lusion") return;
-    let ticking = false;
-    const onScroll = () => {
-      if (ticking) return;
-      ticking = true;
-      requestAnimationFrame(() => {
-        const max =
-          document.documentElement.scrollHeight - window.innerHeight;
-        setScrollProgress(
-          max > 0
-            ? Math.min(1, Math.max(0, window.scrollY / max))
-            : 0,
-        );
-        ticking = false;
-      });
-    };
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, [uiVersion]);
 
   // Theme-aware favicon: Frost tile vs Ledger tag.
   useEffect(() => {
@@ -569,39 +555,16 @@ export default function App() {
     };
   }, [upload.files, details.productType, config?.geminiConfigured]);
 
-  /* Igloo-style motion: Lenis smooth scroll + brief intro overlay +
-   * scroll-triggered reveals for [data-reveal] elements. All skipped or
-   * neutralised under prefers-reduced-motion. */
+  /* Frost keeps Lenis smooth scroll; Lusion uses useLusionScroll instead
+   * (two inertial systems must never run at once). No startup splash:
+   * the app opens directly on the active theme. Skipped entirely under
+   * prefers-reduced-motion. */
   useEffect(() => {
+    if (uiVersion !== "frost") return;
     const reduced = window.matchMedia(
       "(prefers-reduced-motion: reduce)",
     ).matches;
-    let cancelled = false;
-    let hideTimer = 0;
-    let goneTimer = 0;
-    const startedAt = performance.now();
-    void whenAssetsReady().then(() => {
-      if (cancelled) return;
-      const waited = performance.now() - startedAt;
-      const hideDelay = Math.max(
-        0,
-        (reduced ? 50 : MOTION.splashHide) - waited,
-      );
-      hideTimer = window.setTimeout(
-        () => setIntroPhase("hide"),
-        hideDelay,
-      );
-      goneTimer = window.setTimeout(
-        () => setIntroPhase("gone"),
-        hideDelay + (reduced ? 70 : MOTION.splashGone - MOTION.splashHide),
-      );
-    });
-    if (reduced)
-      return () => {
-        cancelled = true;
-        window.clearTimeout(hideTimer);
-        window.clearTimeout(goneTimer);
-      };
+    if (reduced) return;
 
     const lenis = new Lenis({ duration: 1.15, smoothWheel: true });
     lenisRef.current = lenis;
@@ -612,14 +575,11 @@ export default function App() {
     };
     raf = requestAnimationFrame(loop);
     return () => {
-      cancelled = true;
-      window.clearTimeout(hideTimer);
-      window.clearTimeout(goneTimer);
       cancelAnimationFrame(raf);
       lenis.destroy();
       lenisRef.current = null;
     };
-  }, []);
+  }, [uiVersion]);
 
   useEffect(() => {
     const io = new IntersectionObserver(
@@ -884,37 +844,44 @@ export default function App() {
     [beginNavFade, view],
   );
 
-  const jumpToStage1 = useCallback(() => {
-    setLusionMenuOpen(false);
-    if (view === "overview") {
-      if (lenisRef.current) {
-        lenisRef.current.scrollTo(0, { duration: 0.8 });
+  // Lusion stage glides: switch view first if needed, then inertially
+  // scroll to the section (route swap lands ~150ms, loader gone ~480ms).
+  const glideToSection = useCallback(
+    (sectionId: string, targetView: AppView) => {
+      setLusionMenuOpen(false);
+      if (view === targetView) {
+        scrollToSection(sectionId);
       } else {
-        window.scrollTo({ top: 0, behavior: "smooth" });
+        handleNavigate(targetView);
+        window.setTimeout(() => scrollToSection(sectionId), 500);
       }
-    } else {
-      handleNavigate("overview");
-    }
-  }, [handleNavigate, view]);
+    },
+    [handleNavigate, scrollToSection, view],
+  );
 
-  const jumpToArchive = useCallback(() => {
-    setLusionMenuOpen(false);
-    const scrollToArchive = () => {
-      const el = document.getElementById("lusion-archive");
-      if (!el) return;
-      if (lenisRef.current) {
-        lenisRef.current.scrollTo(el, { duration: 0.9 });
-      } else {
-        el.scrollIntoView({ behavior: "smooth" });
-      }
-    };
-    if (view === "overview") {
-      scrollToArchive();
+  const glideToHero = useCallback(
+    () => glideToSection("lusion-hero", "overview"),
+    [glideToSection],
+  );
+
+  const glideToStudio = useCallback(
+    () => glideToSection("lusion-studio", "studio"),
+    [glideToSection],
+  );
+
+  const glideToArchive = useCallback(
+    () => glideToSection("lusion-archive", "overview"),
+    [glideToSection],
+  );
+
+  /** Hero/CTA start: Lusion glides to the studio stage, Frost navigates. */
+  const handleStartListing = useCallback(() => {
+    if (uiVersion === "lusion") {
+      glideToStudio();
     } else {
-      handleNavigate("overview");
-      window.setTimeout(scrollToArchive, 450);
+      handleNavigate("studio");
     }
-  }, [handleNavigate, view]);
+  }, [glideToStudio, handleNavigate, uiVersion]);
 
 
   // Quick-drop from Overview: preloads the dropped file through the same
@@ -975,12 +942,22 @@ export default function App() {
       });
       setView("studio");
       setMobileOpen(false);
-      scrollToEditor();
+      if (uiVersion === "lusion") {
+        // Lusion: glide up to the Create Studio stage; Frost keeps the
+        // editor jump exactly as before.
+        window.setTimeout(() => scrollToSection("lusion-studio"), 350);
+      } else {
+        scrollToEditor();
+      }
     },
-    [scrollToEditor],
+    [scrollToEditor, scrollToSection, uiVersion],
   );
 
   const isStudio = view === "studio";
+  // Stage shown in the Lusion header readout / dot rail: view wins over
+  // raw scroll progress because Studio is its own view.
+  const effectiveStage: 0 | 1 | 2 =
+    view === "studio" ? 1 : view === "history" ? 2 : activeStage;
   const canReset =
     Boolean(upload.files.length || upload.error) ||
     generation.state !== "idle";
@@ -1004,22 +981,8 @@ export default function App() {
       {uiVersion === "lusion" && (
         <LusionSculptureCanvas scrollProgress={scrollProgress} />
       )}
-      {introPhase !== "gone" && (
-        <motion.div
-          className="intro-overlay"
-          animate={{ opacity: introPhase === "hide" ? 0 : 1 }}
-          transition={{ duration: 0.3, ease: "easeOut" }}
-          aria-hidden="true"
-        >
-          <div className="intro-inner">
-            <div className="intro-brand">
-              <Wordmark uiVersion={uiVersion} size="lg" />
-            </div>
-            <div className="intro-bar">
-              <span />
-            </div>
-          </div>
-        </motion.div>
+      {uiVersion === "lusion" && (
+        <div className="lusion-grain" aria-hidden="true" />
       )}
       {themeLoader && (
         <div
@@ -1051,7 +1014,19 @@ export default function App() {
       {uiVersion === "lusion" && (
         <>
           <div className="lusion-header">
-            <div className="lusion-brand">PIXLIST</div>
+            <div className="lusion-brand-row">
+              <button
+                type="button"
+                className="lusion-brand"
+                onClick={glideToHero}
+                aria-label="Pixlist — back to studio hero"
+              >
+                PIXLIST
+              </button>
+              <span className="lusion-stage-readout" aria-hidden="true">
+                {["01 / STUDIO", "02 / CREATE", "03 / ARCHIVE"][effectiveStage]}
+              </span>
+            </div>
             <div className="lusion-header-actions">
               <div
                 className="ui-version-toggle"
@@ -1074,11 +1049,11 @@ export default function App() {
                   Lusion
                 </button>
               </div>
-              <LusionPillButton
-                variant="dark"
-                onClick={() => handleNavigate("studio")}
-              >
-                New listing
+              <LusionPillButton variant="dark" onClick={glideToStudio}>
+                Create
+              </LusionPillButton>
+              <LusionPillButton variant="light" onClick={glideToArchive}>
+                Archive
               </LusionPillButton>
               <LusionPillButton
                 variant="light"
@@ -1091,25 +1066,28 @@ export default function App() {
           <nav className="lusion-dotrail" aria-label="Stages">
             <button
               type="button"
-              className={view === "overview" ? "is-active" : ""}
-              onClick={jumpToStage1}
+              className={effectiveStage === 0 ? "is-active" : ""}
+              onClick={glideToHero}
               aria-label="Stage 01 Studio"
+              aria-current={effectiveStage === 0}
             >
               01
             </button>
             <button
               type="button"
-              className={view === "studio" ? "is-active" : ""}
-              onClick={() => handleNavigate("studio")}
+              className={effectiveStage === 1 ? "is-active" : ""}
+              onClick={glideToStudio}
               aria-label="Stage 02 Create Listing"
+              aria-current={effectiveStage === 1}
             >
               02
             </button>
             <button
               type="button"
-              className={view === "history" ? "is-active" : ""}
-              onClick={jumpToArchive}
+              className={effectiveStage === 2 ? "is-active" : ""}
+              onClick={glideToArchive}
               aria-label="Stage 03 Archive"
+              aria-current={effectiveStage === 2}
             >
               03
             </button>
@@ -1127,24 +1105,21 @@ export default function App() {
               <button
                 type="button"
                 className="lusion-menu-link"
-                onClick={jumpToStage1}
+                onClick={glideToHero}
               >
                 01 Studio
               </button>
               <button
                 type="button"
                 className="lusion-menu-link"
-                onClick={() => {
-                  setLusionMenuOpen(false);
-                  handleNavigate("studio");
-                }}
+                onClick={glideToStudio}
               >
                 02 Create Listing
               </button>
               <button
                 type="button"
                 className="lusion-menu-link"
-                onClick={jumpToArchive}
+                onClick={glideToArchive}
               >
                 03 Archive
               </button>
@@ -1295,7 +1270,18 @@ export default function App() {
                 kinetic={uiVersion === "lusion"}
               />
 
-              <div className="studio-surface">
+              <div className="studio-surface" id="lusion-studio">
+                {uiVersion === "lusion" && (
+                  <div className="lusion-studio-head">
+                    <div>
+                      <span className="lusion-studio-index">02 / CREATE STUDIO</span>
+                      <h2 className="lusion-studio-title">Stage &amp; generate.</h2>
+                    </div>
+                    <span className="lusion-studio-status">
+                      OLX India · Facebook Marketplace
+                    </span>
+                  </div>
+                )}
                 <StagePanel enabled={uiVersion === "lusion"}>
                 <section
                   className="studio-stage"
@@ -1413,7 +1399,7 @@ export default function App() {
                 configError={configError}
                 backendOnline={backendOnline}
                 history={history}
-                onStartListing={() => handleNavigate("studio")}
+                onStartListing={handleStartListing}
                 onOpenListing={handleOpenSession}
                 onViewHistory={() => handleNavigate("history")}
                 exportTimings={exportTimings}
@@ -1439,7 +1425,7 @@ export default function App() {
                 onOpenListing={handleOpenSession}
                 onDuplicateListing={handleDuplicateListing}
                 onDeleteListing={handleDeleteListing}
-                onStartListing={() => handleNavigate("studio")}
+                onStartListing={handleStartListing}
                 uiVersion={uiVersion}
               />
             </div>

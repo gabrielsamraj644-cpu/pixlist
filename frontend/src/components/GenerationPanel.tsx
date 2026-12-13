@@ -308,7 +308,7 @@ export function GenerationPanel({
         {uiVersion === "lusion" ? (
           <LusionPillButton
             variant="cobalt"
-            className="w-full"
+            className="w-full lusion-pill-lg"
             disabled={!fileReady || isGenerating}
             onClick={onGenerate}
           >
