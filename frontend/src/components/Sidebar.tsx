@@ -172,9 +172,6 @@ export function Sidebar({
         </div>
       )}
 
-      <div className="sidebar-footer">
-        <span>Local session · browser only</span>
-      </div>
     </aside>
   );
 }

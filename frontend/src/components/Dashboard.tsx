@@ -1,14 +1,11 @@
 import {
   ArrowRight,
   ArrowUpRight,
-  Camera,
   Cpu,
-  Download,
   Image as ImageIcon,
   Package,
   RefreshCw,
   Server,
-  SlidersHorizontal,
   Sparkles,
   Timer,
   Upload,
@@ -365,7 +362,6 @@ export function Dashboard({
                 <Package size={14} strokeWidth={1.9} />
               </span>
               Recent listings
-              <span className="panel-title-sub">this session</span>
             </div>
             <div className="panel-head-side">
               <span className="chip">{animatedHistoryCount}</span>
@@ -383,55 +379,16 @@ export function Dashboard({
           </div>
 
           {history.length === 0 ? (
-            <div className="overview-empty">
-              <span className="overview-empty-icon" aria-hidden>
-                <ImageIcon size={22} strokeWidth={1.5} />
-              </span>
-              <h3 className="overview-empty-title">
-                Your first listing starts with a photo
-              </h3>
-              <p className="overview-empty-text">
-                Upload one clear product shot. Pixlist drafts the title,
-                description, features, tags and an AI price estimate — then you
-                refine and export.
-              </p>
-              <div className="overview-empty-steps" aria-label="How it works">
-                <span className="overview-empty-step">
-                  <span className="overview-empty-step-icon" aria-hidden>
-                    <Camera size={12} strokeWidth={1.9} />
-                  </span>
-                  <span>
-                    <strong>Upload</strong> one clear photo
-                  </span>
-                </span>
-                <span className="overview-empty-step">
-                  <span className="overview-empty-step-icon" aria-hidden>
-                    <SlidersHorizontal size={12} strokeWidth={1.9} />
-                  </span>
-                  <span>
-                    <strong>Add</strong> what the photo can't show
-                  </span>
-                </span>
-                <span className="overview-empty-step">
-                  <span className="overview-empty-step-icon" aria-hidden>
-                    <Download size={12} strokeWidth={1.9} />
-                  </span>
-                  <span>
-                    <strong>Refine</strong> and export
-                  </span>
-                </span>
-              </div>
+            <div className="recent-empty">
+              <ImageIcon size={18} strokeWidth={1.6} aria-hidden />
+              <span>No drafts in this session</span>
               <button
                 type="button"
-                className="btn btn-primary"
+                className="btn btn-secondary btn-sm"
                 onClick={onStartListing}
               >
-                <Sparkles size={13} strokeWidth={2} aria-hidden />
-                Create your first listing
+                Create listing
               </button>
-              <span className="overview-empty-foot">
-                Drafts are kept for this browser session.
-              </span>
             </div>
           ) : (
             <div className="recent-list">

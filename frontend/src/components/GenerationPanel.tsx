@@ -132,26 +132,6 @@ function summariseError(message: string): {
   return withHint(text, null, null);
 }
 
-type StatusTone = "ready" | "warn" | "idle";
-
-function StatusItem({
-  label,
-  value,
-  tone,
-}: {
-  label: string;
-  value: string;
-  tone: StatusTone;
-}) {
-  return (
-    <span className={`studio-status-item is-${tone}`}>
-      <span className="studio-status-dot" aria-hidden />
-      <span className="studio-status-label">{label}</span>
-      <span className="studio-status-value">{value}</span>
-    </span>
-  );
-}
-
 export function GenerationPanel({
   generation,
   config,
@@ -197,28 +177,10 @@ export function GenerationPanel({
     0,
   );
 
-  const backendLabel =
-    backendOnline === null
-      ? "Checking…"
-      : backendOnline
-        ? "Connected"
-        : "Offline";
-
-  const geminiLabel = config
-    ? config.geminiConfigured
-      ? config.geminiModel
-      : "Not configured"
-    : configLoading
-      ? "Checking…"
-      : "Unavailable";
-
   return (
     <aside className="studio-rail" aria-labelledby="generation-title">
       <div className="studio-rail-head">
         <span className="studio-step">02 · Generate</span>
-        <span className="chip chip-soft">
-          {config?.geminiModel ?? "Gemini"}
-        </span>
       </div>
 
       <h2 className="studio-rail-title" id="generation-title">
@@ -338,32 +300,6 @@ export function GenerationPanel({
           Load sample weak listing
         </button>
       )}
-
-      <div className="studio-status-line" aria-label="Generation readiness">
-        <StatusItem
-          label="Photo"
-          value={fileReady ? "Ready" : "Required"}
-          tone={fileReady ? "ready" : "idle"}
-        />
-        <StatusItem
-          label="Backend"
-          value={backendLabel}
-          tone={
-            backendOnline === true
-              ? "ready"
-              : backendOnline === false
-                ? "warn"
-                : "idle"
-          }
-        />
-        <StatusItem
-          label="AI"
-          value={geminiLabel}
-          tone={
-            config?.geminiConfigured ? "ready" : config ? "warn" : "idle"
-          }
-        />
-      </div>
 
       <div className="generate-wrap">
         <button

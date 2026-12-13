@@ -1,13 +1,7 @@
 import {
   ArrowRight,
-  Camera,
   Copy,
-  Download,
-  History as HistoryIcon,
   Image as ImageIcon,
-  Plus,
-  SlidersHorizontal,
-  Sparkles,
   Trash2,
 } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
@@ -50,67 +44,15 @@ export function History({
 }: HistoryProps) {
   return (
     <div className="history-view">
-      <div className="history-toolbar">
-        <div className="history-toolbar-copy">
-          <span className="history-count">
-            <HistoryIcon size={13} strokeWidth={1.9} aria-hidden />
-            {history.length} {history.length === 1 ? "draft" : "drafts"} saved
-            in this browser
-          </span>
-          <span className="history-note">
-            Saved locally — survives refreshes. Photos are capped to keep
-            storage small.
-          </span>
-        </div>
-        <button
-          type="button"
-          className="btn btn-secondary btn-sm"
-          onClick={onStartListing}
-        >
-          <Plus size={12} strokeWidth={2.2} aria-hidden />
-          New listing
-        </button>
-      </div>
-
       {history.length === 0 ? (
-        <section className="panel history-empty" aria-labelledby="history-empty-title">
-          <span className="history-empty-icon" aria-hidden>
-            <ImageIcon size={22} strokeWidth={1.5} />
-          </span>
-          <h2 className="history-empty-title" id="history-empty-title">
-            No drafts to revisit yet
-          </h2>
-          <p className="history-empty-text">
-            Generate your first listing and it will appear here, ready to
-            reopen, refine and export again. Published listings are not tracked.
-          </p>
-          <div className="history-empty-steps" aria-label="How drafts work">
-            <span className="history-empty-step">
-              <span className="history-empty-step-icon" aria-hidden>
-                <Camera size={12} strokeWidth={1.9} />
-              </span>
-              Upload a product photo
-            </span>
-            <span className="history-empty-step">
-              <span className="history-empty-step-icon" aria-hidden>
-                <SlidersHorizontal size={12} strokeWidth={1.9} />
-              </span>
-              Generate and refine the draft
-            </span>
-            <span className="history-empty-step">
-              <span className="history-empty-step-icon" aria-hidden>
-                <Download size={12} strokeWidth={1.9} />
-              </span>
-              Export, or reopen it here
-            </span>
-          </div>
+                <section className="panel history-empty-compact">
+          <p>No saved drafts yet</p>
           <button
             type="button"
             className="btn btn-primary"
             onClick={onStartListing}
           >
-            <Sparkles size={13} strokeWidth={2} aria-hidden />
-            Create a listing
+            Create listing
           </button>
         </section>
       ) : (

@@ -2,8 +2,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { MotionConfig, motion } from "framer-motion";
 import Lenis from "lenis";
 import {
-  Check,
-  Loader2,
   Menu,
   Moon,
   RotateCcw,
@@ -22,7 +20,6 @@ import MotionCheck from "./components/MotionCheck";
 import { MOTION } from "./motion";
 import { ToastProvider } from "./components/Toast";
 import {
-  BASE_URL,
   checkHealth,
   detectProductType,
   fetchConfig,
@@ -99,8 +96,6 @@ const DEMO_FALLBACK_LISTING: ProductListing = {
     "This is an AI-generated estimate and not a verified market value; sellers should adjust based on their market, platform fees, and exact specifications such as processor, RAM, and storage capacity which are currently unknown.",
 };
 
-const WORKFLOW_STEPS = ["Upload", "Generate", "Refine", "Export"];
-
 const VIEW_META: Record<AppView, { title: string; description: string; crumb: string }> = {
   overview: {
     title: "Overview",
@@ -119,96 +114,6 @@ const VIEW_META: Record<AppView, { title: string; description: string; crumb: st
     crumb: "History",
   },
 };
-
-function workflowState(
-  index: number,
-  hasFile: boolean,
-  generation: GenerationStatus,
-): "done" | "active" | "upcoming" {
-  if (generation.state === "done") {
-    if (index < 2) return "done";
-    if (index === 2) return "active";
-    return "upcoming";
-  }
-
-  if (generation.state === "generating") {
-    if (index === 0) return "done";
-    if (index === 1) return "active";
-    return "upcoming";
-  }
-
-  if (hasFile) {
-    if (index === 0) return "done";
-    if (index === 1) return "active";
-    return "upcoming";
-  }
-
-  return index === 0 ? "active" : "upcoming";
-}
-
-function Workflow({
-  hasFile,
-  generation,
-}: {
-  hasFile: boolean;
-  generation: GenerationStatus;
-}) {
-  return (
-    <div className="workflow" aria-label="Listing workflow">
-      {WORKFLOW_STEPS.map((label, index) => {
-        const state = workflowState(index, hasFile, generation);
-        return (
-          <div
-            key={label}
-            className={`workflow-step${
-              state === "done"
-                ? " is-done"
-                : state === "active"
-                  ? " is-active"
-                  : ""
-            }`}
-            aria-current={state === "active" ? "step" : undefined}
-          >
-            <span className="workflow-index" aria-hidden>
-              {state === "done" ? (
-                <Check size={9} strokeWidth={3} />
-              ) : state === "active" &&
-                generation.state === "generating" &&
-                index === 1 ? (
-                <Loader2 className="is-spinning" size={9} strokeWidth={2.4} />
-              ) : (
-                index + 1
-              )}
-            </span>
-            {label}
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
-function BackendPill({ online }: { online: boolean | null }) {
-  const label =
-    online === null
-      ? "Checking backend"
-      : online
-        ? "Backend online"
-        : "Backend offline";
-
-  return (
-    <span
-      className={`status-pill${
-        online === true ? " is-online" : online === false ? " is-offline" : ""
-      }`}
-      title={`${label} · ${BASE_URL}`}
-      aria-label={`${label} · ${BASE_URL}`}
-    >
-      <span className="status-dot" aria-hidden />
-      <span className="status-label">{label}</span>
-    </span>
-  );
-}
 
 /**
  * Resolves once web fonts are ready and both logo images have loaded.
@@ -975,7 +880,6 @@ export default function App() {
 
   const meta = VIEW_META[view];
   const pageTitle = meta.title;
-  const pageDescription = meta.description;
   const breadcrumb = meta.crumb;
 
   if (window.location.pathname === "/motion-check") {
@@ -1078,10 +982,7 @@ export default function App() {
                   <span className="breadcrumb-current">{breadcrumb}</span>
                 </div>
                 {view === "overview" && (
-                  <>
-                    <h1 className="page-title">{pageTitle}</h1>
-                    <p className="page-desc">{pageDescription}</p>
-                  </>
+                  <h1 className="page-title">{pageTitle}</h1>
                 )}
               </div>
             </div>
@@ -1132,7 +1033,6 @@ export default function App() {
                   <Moon size={17} strokeWidth={2} />
                 )}
               </button>
-              <BackendPill online={backendOnline} />
 
               {isStudio ? (
                 <button
@@ -1159,12 +1059,7 @@ export default function App() {
 
           <main className="page-content">
             <div hidden={view !== "studio"}>
-              <CrystalBanner
-                title="Create listing"
-                subtitle="Upload a product photo and shape a listing ready to publish."
-              >
-                <Workflow hasFile={upload.ready} generation={generation} />
-              </CrystalBanner>
+              <CrystalBanner title="Create listing" />
 
               <div className="studio-surface">
                 <section
@@ -1309,7 +1204,7 @@ export default function App() {
             <span>
               <Wordmark uiVersion={uiVersion} variant="inline" />
             </span>
-            <span>Prices are AI estimates — review before publishing.</span>
+            <span>AI price estimates — verify before publishing</span>
           </footer>
           </div>
         </div>
