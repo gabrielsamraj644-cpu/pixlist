@@ -1027,6 +1027,235 @@ html[data-ui="ledger"] .topbar-actions .btn {
   border-radius: 8px;
 }
 
+/* Studio Light craft pass: KPI strip, quick-drop, rich rows, card depth --- */
+html[data-ui="ledger"] .wordmark-sub {
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.025em;
+  color: #71717a;
+}
+
+html[data-ui="ledger"][data-theme="light"] .sidebar .nav-item.is-active,
+html[data-ui="ledger"][data-theme="dark"] .sidebar .nav-item.is-active {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 1px 2px rgba(0, 0, 0, 0.04);
+}
+
+html[data-ui="ledger"] .kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+html[data-ui="ledger"] .kpi-card {
+  background: #ffffff;
+  background-color: #ffffff;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.04),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+html[data-ui="ledger"] .kpi-label {
+  font-size: 13px;
+  color: #71717a;
+}
+
+html[data-ui="ledger"] .kpi-value {
+  font-size: 18px;
+  font-weight: 600;
+  color: #18181b;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+html[data-ui="ledger"] .kpi-sub {
+  font-size: 12px;
+  color: #71717a;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+html[data-ui="ledger"] .kpi-bar {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--surface-soft);
+  overflow: hidden;
+  margin-top: 6px;
+}
+
+html[data-ui="ledger"] .kpi-bar span {
+  display: block;
+  height: 100%;
+  width: 100%;
+  background: #059669;
+  transform-origin: left center;
+}
+
+html[data-ui="ledger"] .quickdrop-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  background: rgba(255, 255, 255, 0.8);
+  border: 1px dashed #d4d4d8;
+  border-radius: 12px;
+  padding: 14px 20px;
+  margin-bottom: 20px;
+  cursor: pointer;
+  transition: border-color 0.25s ease;
+}
+
+html[data-ui="ledger"] .quickdrop-bar:hover {
+  border-color: #18181b;
+}
+
+html[data-ui="ledger"] .quickdrop-text {
+  font-size: 14px;
+  color: var(--ink-2);
+}
+
+html[data-ui="ledger"] .quickdrop-key {
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 600;
+  color: #71717a;
+  background: #ffffff;
+  border: 1px solid var(--line);
+  border-bottom-width: 2px;
+  border-radius: 6px;
+  padding: 2px 7px;
+  flex: none;
+}
+
+html[data-ui="ledger"] .dash-grid {
+  grid-template-columns: 1fr;
+}
+
+html[data-ui="ledger"] .recent-row {
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #ffffff;
+  background-color: #ffffff;
+  box-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.04),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+html[data-ui="ledger"] .recent-row:hover {
+  background: #fafaf9;
+  background-color: #fafaf9;
+}
+
+html[data-ui="ledger"] .recent-thumb {
+  width: 48px;
+  height: 48px;
+  flex: none;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  object-fit: cover;
+}
+
+html[data-ui="ledger"] .recent-name {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+html[data-ui="ledger"] .recent-meta {
+  font-size: 12px;
+}
+
+html[data-ui="ledger"] .recent-extras {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 5px;
+}
+
+html[data-ui="ledger"] .recent-score-pill {
+  background: var(--success-soft);
+  color: var(--success);
+  font-size: 12px;
+  font-weight: 600;
+  border-radius: 999px;
+  padding: 2px 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+html[data-ui="ledger"] .recent-platform {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink-3);
+  background: var(--surface-alt);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 2px 6px;
+}
+
+html[data-ui="ledger"] .recent-open {
+  display: inline-flex;
+  align-items: center;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+
+html[data-ui="ledger"] .recent-arrow {
+  display: none;
+}
+
+html[data-ui="ledger"] .history-card,
+html[data-ui="ledger"] .panel,
+html[data-ui="ledger"] .preview-card,
+html[data-ui="ledger"] .editor-card,
+html[data-ui="ledger"] .health-panel {
+  border: 1px solid var(--line);
+  box-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.04),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+html[data-ui="ledger"] .history-card {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+html[data-ui="ledger"] .history-card-main {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+
+html[data-ui="ledger"] .history-card-foot {
+  margin-top: auto;
+}
+
+@media (max-width: 1100px) {
+  html[data-ui="ledger"] .kpi-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  html[data-ui="ledger"] .kpi-strip {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* Ledger hero: two columns >=1200px, stacked below 1100px ------------------ */
 @media (min-width: 1200px) {
   html[data-ui="ledger"] .hero-landing {

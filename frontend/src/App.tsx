@@ -825,6 +825,22 @@ export default function App() {
     [beginNavFade, view],
   );
 
+  // Quick-drop from Overview: preloads the dropped file through the same
+  // upload state path as the studio dropzone, then opens Create listing.
+  const handleQuickDropFile = useCallback(
+    (file: File) => {
+      handleUploadChange({
+        files: [file],
+        previews: [URL.createObjectURL(file)],
+        error: null,
+        ready: true,
+      });
+      handleNavigate("studio");
+    },
+    [handleUploadChange, handleNavigate],
+  );
+
+
   const handleDuplicateListing = useCallback((id: string) => {
     setHistory((previous) => {
       const source = previous.find((entry) => entry.id === id);
@@ -1176,6 +1192,7 @@ export default function App() {
                 exportTimings={exportTimings}
                 onRetryConfig={refreshStatus}
                 uiVersion={uiVersion}
+                onQuickDropFile={handleQuickDropFile}
               />
             </div>
 

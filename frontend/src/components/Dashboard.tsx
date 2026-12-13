@@ -14,6 +14,7 @@ import { lazy, Suspense } from "react";
 import { BASE_URL } from "../api";
 import { useCountUp } from "../useCountUp";
 import Wordmark from "./Wordmark";
+import { evaluateListingHealth } from "../healthCheck";
 import { formatPrice, parsePriceNumbers } from "../price";
 import type { ConfigResponse, SessionListing } from "../types";
 
@@ -32,6 +33,7 @@ interface DashboardProps {
   onViewHistory: () => void;
   onRetryConfig: () => void;
   uiVersion?: "frost" | "ledger";
+  onQuickDropFile?: (file: File) => void;
 }
 
 function hostOf(url: string): string {
@@ -49,6 +51,21 @@ function timeLabel(timestamp: number): string {
   });
 }
 
+function relativeTime(timestamp: number): string {
+  const seconds = Math.max(
+    0,
+    Math.floor((Date.now() - timestamp) / 1000),
+  );
+  if (seconds < 60) return "Just now";
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return `${minutes}m ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours}h ago`;
+  const days = Math.floor(hours / 24);
+  if (days < 7) return `${days}d ago`;
+  return timeLabel(timestamp);
+}
+
 export function Dashboard({
   config,
   configLoading,
@@ -61,6 +78,7 @@ export function Dashboard({
   onViewHistory,
   onRetryConfig,
   uiVersion = "frost",
+  onQuickDropFile,
 }: DashboardProps) {
   const backendValue =
     backendOnline === null
@@ -116,6 +134,15 @@ export function Dashboard({
         pricedDrafts.reduce((sum, ns) => sum + Math.max(...ns), 0),
       ).toLocaleString("en-IN")}`
     : "—";
+  const avgScore = history.length
+    ? Math.round(
+        history.reduce(
+          (sum, item) =>
+            sum + evaluateListingHealth(item.listing, item.details).score,
+          0,
+        ) / history.length,
+      )
+    : 92;
   const maxMb = config?.maxUploadSizeMb ?? 10;
   const formats = (
     config?.allowedExtensions?.length
@@ -128,6 +155,67 @@ export function Dashboard({
 
   return (
     <div className="dashboard-view">
+      {uiVersion === "ledger" && (
+        <>
+          <section className="kpi-strip" aria-label="Workspace summary">
+            <div className="kpi-card">
+              <span className="kpi-label">Portfolio value</span>
+              <span className="kpi-value">{combinedValue}</span>
+              <span className="kpi-sub">Estimated resale range</span>
+            </div>
+            <div className="kpi-card">
+              <span className="kpi-label">Avg. listing score</span>
+              <span className="kpi-value">{avgScore}/100</span>
+              <span className="kpi-bar" aria-hidden="true">
+                <span style={{ transform: `scaleX(${avgScore / 100})` }} />
+              </span>
+            </div>
+            <div className="kpi-card">
+              <span className="kpi-label">Active drafts</span>
+              <span className="kpi-value">{history.length} listings</span>
+              <span className="kpi-sub">Stored in this workspace</span>
+            </div>
+            <div className="kpi-card">
+              <span className="kpi-label">Autofill targets</span>
+              <span className="kpi-value">OLX &amp; Facebook</span>
+              <span className="kpi-sub kpi-sub-status">
+                <span className="summary-dot" aria-hidden="true" />
+                Extension ready
+              </span>
+            </div>
+          </section>
+
+          <div
+            className="quickdrop-bar"
+            role="button"
+            tabIndex={0}
+            aria-label="Create a new listing: click or drop product photos"
+            onClick={() => onStartListing()}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                onStartListing();
+              }
+            }}
+            onDragOver={(event) => event.preventDefault()}
+            onDrop={(event) => {
+              event.preventDefault();
+              const file = event.dataTransfer.files?.[0];
+              if (file && file.type.startsWith("image/")) {
+                onQuickDropFile?.(file);
+              } else {
+                onStartListing();
+              }
+            }}
+          >
+            <span className="quickdrop-text">
+              Drop product photos here or click to start a listing
+            </span>
+            <kbd className="quickdrop-key">⌘N</kbd>
+          </div>
+        </>
+      )}
+
       <section className="hero hero-landing">
         {uiVersion === "frost" && (
           <Suspense
@@ -392,7 +480,12 @@ export function Dashboard({
             </div>
           ) : (
             <div className="recent-list">
-              {history.map((item) => (
+              {history.map((item) => {
+                const itemScore = evaluateListingHealth(
+                  item.listing,
+                  item.details,
+                ).score;
+                return (
                 <button
                   key={item.id}
                   type="button"
@@ -417,7 +510,16 @@ export function Dashboard({
                         ·
                       </span>
                       {item.listing.category || "Uncategorised"} ·{" "}
-                      {timeLabel(item.generatedAt)}
+                      {uiVersion === "ledger"
+                        ? relativeTime(item.generatedAt)
+                        : timeLabel(item.generatedAt)}
+                    </span>
+                    <span className="recent-extras">
+                      <span className="recent-score-pill">
+                        {itemScore}% ready
+                      </span>
+                      <span className="recent-platform">OLX</span>
+                      <span className="recent-platform">FB</span>
                     </span>
                   </span>
                   <span className="recent-right">
@@ -431,6 +533,7 @@ export function Dashboard({
                           : "No estimate"}
                       </span>
                     </span>
+                    <span className="recent-open">Open →</span>
                     <ArrowUpRight
                       className="recent-arrow"
                       size={14}
@@ -439,41 +542,14 @@ export function Dashboard({
                     />
                   </span>
                 </button>
-              ))}
+                );
+              })}
             </div>
           )}
         </section>
 
         <div className="dash-stack">
-          {uiVersion === "ledger" ? (
-            <section className="panel summary-card" aria-labelledby="summary-title">
-                        <div className="panel-head">
-                          <div className="panel-title" id="summary-title">
-                            Summary
-                          </div>
-                        </div>
-                        <div className="summary-rows">
-                          <div className="summary-row">
-                            <span>Total drafts</span>
-                            <strong>
-                              {history.length} {history.length === 1 ? "draft" : "drafts"}
-                            </strong>
-                          </div>
-                          <div className="summary-row">
-                            <span>Combined estimated value</span>
-                            <strong>{combinedValue}</strong>
-                          </div>
-                          <div className="summary-row">
-                            <span>Supported marketplaces</span>
-                            <strong>OLX India · Facebook Marketplace</strong>
-                          </div>
-                          <div className="summary-row summary-row-status">
-                            <span className="summary-dot" aria-hidden="true" />
-                            <span>Extension ready</span>
-                          </div>
-                        </div>
-                      </section>
-          ) : (
+          {uiVersion === "frost" && (
             <section className="panel" aria-labelledby="readiness-title">
                     <div className="panel-head">
                       <div className="panel-title" id="readiness-title">
@@ -560,8 +636,7 @@ export function Dashboard({
                         Recheck
                       </button>
                     </div>
-                  </section>
-          )}
+                  </section>)}
         </div>
       </div>
     </div>
