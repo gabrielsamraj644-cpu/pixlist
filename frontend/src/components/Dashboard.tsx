@@ -8,6 +8,7 @@ import {
   Server,
   Sparkles,
   Timer,
+  Trash2,
   Upload,
 } from "lucide-react";
 import { lazy, Suspense, useRef, type ReactNode } from "react";
@@ -19,7 +20,6 @@ import {
   LusionPillButton,
   LusionTiltSurface,
 } from "./lusion/LusionUI";
-import { KineticDecodeText } from "./lusion/LusionUI";
 import { evaluateListingHealth } from "../healthCheck";
 import { formatPrice, parsePriceNumbers } from "../price";
 import type { ConfigResponse, SessionListing } from "../types";
@@ -36,6 +36,7 @@ interface DashboardProps {
   exportTimings?: number[];
   onStartListing: () => void;
   onOpenListing: (item: SessionListing) => void;
+  onDeleteListing?: (id: string) => void;
   onViewHistory: () => void;
   onRetryConfig: () => void;
   uiVersion?: "frost" | "lusion";
@@ -84,6 +85,7 @@ export function Dashboard({
   exportTimings,
   onStartListing,
   onOpenListing,
+  onDeleteListing,
   onViewHistory,
   onRetryConfig,
   uiVersion = "frost",
@@ -197,7 +199,7 @@ export function Dashboard({
                 AI RESALE ATELIER · OLX &amp; FB AUTOFILL
               </span>
               <h1 className="lusion-hero-headline">
-                <KineticDecodeText text="We turn product photos into live marketplace listings." />
+                We turn product photos into live marketplace listings.
               </h1>
               <div className="lusion-hero-capsule">
                 <LusionPillButton variant="cobalt" onClick={onStartListing}>
@@ -314,6 +316,7 @@ export function Dashboard({
                     <LusionTiltSurface
                       key={item.id}
                       className="lusion-archive-tile"
+                      maxTilt={4.5}
                       onClick={() => onOpenListing(item)}
                     >
                       <div className="lusion-tile-meta">
@@ -339,6 +342,9 @@ export function Dashboard({
                       <div className="lusion-tile-foot">
                         <div className="lusion-tile-info">
                           <div className="lusion-tile-title">
+                            <span className="lusion-tile-arrow" aria-hidden="true">
+                              →
+                            </span>
                             {item.listing.productName || "Untitled product"}
                           </div>
                           <div className="lusion-tile-price">
@@ -346,12 +352,28 @@ export function Dashboard({
                               "No price"}
                           </div>
                         </div>
-                        <LusionPillButton
-                          variant="dark"
-                          onClick={() => onOpenListing(item)}
-                        >
-                          Open
-                        </LusionPillButton>
+                        <div className="lusion-tile-actions">
+                          <LusionPillButton
+                            variant="dark"
+                            onClick={() => onOpenListing(item)}
+                          >
+                            Open
+                          </LusionPillButton>
+                          {onDeleteListing && (
+                            <button
+                              type="button"
+                              className="lusion-tile-delete"
+                              aria-label="Delete listing"
+                              title="Delete listing"
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                onDeleteListing(item.id);
+                              }}
+                            >
+                              <Trash2 size={15} strokeWidth={2} aria-hidden />
+                            </button>
+                          )}
+                        </div>
                       </div>
                     </LusionTiltSurface>
                   );

@@ -289,19 +289,37 @@ export function UploadZone({
 
           <div className="upload-preview-meta">
             <div className="upload-preview-meta-copy">
-              <div className="upload-preview-name">
-                {value.files[0]?.name ?? "Product image"}
-              </div>
-              <div className="upload-preview-sub">
-                {value.files.length > 1
-                  ? `${value.files.length} photos · `
-                  : ""}
-                {dimensions
-                  ? `${dimensions.width} × ${dimensions.height} px · `
-                  : ""}
-                {value.files[0]
-                  ? formatBytes(value.files[0].size)
-                  : "Ready for preview"}
+              {uiVersion === "lusion" && (
+                <span className="lusion-photo-thumb">
+                  <img src={firstPreview ?? ""} alt="" />
+                  <span className="lusion-photo-main-badge">MAIN</span>
+                  <button
+                    type="button"
+                    className="lusion-photo-thumb-remove"
+                    onClick={() => removeAt(0)}
+                    disabled={disabled || !value.files.length}
+                    aria-label="Remove main photo"
+                    title="Remove photo"
+                  >
+                    <X size={11} strokeWidth={2.4} aria-hidden />
+                  </button>
+                </span>
+              )}
+              <div className="lusion-photo-info">
+                <div className="upload-preview-name">
+                  {value.files[0]?.name ?? "Product image"}
+                </div>
+                <div className="upload-preview-sub">
+                  {value.files.length > 1
+                    ? `${value.files.length} photos · `
+                    : ""}
+                  {dimensions
+                    ? `${dimensions.width} × ${dimensions.height} px · `
+                    : ""}
+                  {value.files[0]
+                    ? formatBytes(value.files[0].size)
+                    : "Ready for preview"}
+                </div>
               </div>
             </div>
             <div className="upload-preview-actions">

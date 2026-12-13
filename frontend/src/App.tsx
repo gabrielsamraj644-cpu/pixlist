@@ -27,23 +27,33 @@ import MotionCheck from "./components/MotionCheck";
 import { LusionSculptureCanvas } from "./components/lusion/LusionSculptureCanvas";
 import {
   LusionPillButton,
+  LusionTiltSurface,
 } from "./components/lusion/LusionUI";
 import { KineticDecodeText } from "./components/lusion/LusionUI";
 import { LusionMenu } from "./components/lusion/LusionMenu";
 import { formatPrice, parsePriceNumbers } from "./price";
 
-/** Ceramic panel wrapper used only in Lusion mode (plain fragment
- * otherwise). Deliberately NO mouse-tilt transforms: stable cards over the
- * WebGL canvas keep compositing cheap and scrolling smooth. */
+/** Tilt ceramic panel wrapper used only in Lusion mode (plain fragment
+ * otherwise). The rAF-damped tilt keeps transforms off React's render path
+ * so forms stay lag-free over the WebGL canvas. */
 function StagePanel({
   enabled,
+  maxTilt = 3,
+  className = "",
   children,
 }: {
   enabled: boolean;
+  maxTilt?: number;
+  className?: string;
   children: ReactNode;
 }) {
   return enabled ? (
-    <div className="lusion-ceramic-card lusion-stage-panel">{children}</div>
+    <LusionTiltSurface
+      maxTilt={maxTilt}
+      className={`lusion-stage-panel ${className}`}
+    >
+      {children}
+    </LusionTiltSurface>
   ) : (
     <Fragment>{children}</Fragment>
   );
@@ -1039,7 +1049,10 @@ export default function App() {
                     </span>
                   </div>
                 )}
-                <StagePanel enabled={uiVersion === "lusion"}>
+                <StagePanel
+                  enabled={uiVersion === "lusion"}
+                  className="lusion-panel-photo"
+                >
                 <section
                   className="studio-stage"
                   aria-labelledby="image-stage-title"
@@ -1075,7 +1088,10 @@ export default function App() {
                 </section>
                 </StagePanel>
 
-                <StagePanel enabled={uiVersion === "lusion"}>
+                <StagePanel
+                  enabled={uiVersion === "lusion"}
+                  className="lusion-panel-details"
+                >
                 <GenerationPanel
                   generation={generation}
                   config={config}
@@ -1100,11 +1116,12 @@ export default function App() {
               {generation.state === "done" && (
                 <motion.div
                   key={generation.generatedAt}
+                  style={uiVersion === "lusion" ? { marginTop: 32 } : undefined}
                   initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.32, ease: [0.2, 0, 0, 1] }}
                 >
-                  <StagePanel enabled={uiVersion === "lusion"}>
+                  <StagePanel enabled={uiVersion === "lusion"} maxTilt={2.2}>
                   <ListingResults
                     listing={generation.listing}
                     imageSrcs={upload.previews}
@@ -1123,6 +1140,7 @@ export default function App() {
               {generation.state === "error" && generation.previous && (
                 <motion.div
                   key={`previous-${generation.previous.generatedAt}`}
+                  style={uiVersion === "lusion" ? { marginTop: 32 } : undefined}
                   initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.32, ease: [0.2, 0, 0, 1] }}
@@ -1134,7 +1152,7 @@ export default function App() {
                       below. Your details and edits were not discarded.
                     </span>
                   </div>
-                  <StagePanel enabled={uiVersion === "lusion"}>
+                  <StagePanel enabled={uiVersion === "lusion"} maxTilt={2.2}>
                   <ListingResults
                     listing={generation.previous.listing}
                     imageSrcs={upload.previews}
@@ -1452,6 +1470,7 @@ export default function App() {
                 history={history}
                 onStartListing={handleStartListing}
                 onOpenListing={handleOpenSession}
+                onDeleteListing={handleDeleteListing}
                 onViewHistory={() => handleNavigate("history")}
                 exportTimings={exportTimings}
                 onRetryConfig={refreshStatus}

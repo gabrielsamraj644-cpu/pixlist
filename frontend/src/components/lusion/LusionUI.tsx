@@ -1,4 +1,4 @@
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 
 const GLYPHS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/+-";
 
@@ -72,8 +72,11 @@ export function LusionPillButton({
       onClick={onClick}
       className={`group inline-flex items-center justify-center gap-2.5 rounded-full px-5 py-2.5 text-[12px] font-semibold uppercase tracking-[0.08em] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer active:scale-95 disabled:opacity-40 ${styles} ${className}`}
     >
-      <span className="h-1.5 w-1.5 rounded-full bg-current transition-transform duration-300 group-hover:scale-150" />
+      <span className="lusion-pill-dot" aria-hidden="true" />
       <span>{children}</span>
+      <span className="lusion-pill-arrow" aria-hidden="true">
+        →
+      </span>
     </button>
   );
 }
@@ -82,36 +85,109 @@ export function LusionTiltSurface({
   children,
   className = "",
   onClick,
+  maxTilt = 4,
 }: {
   children: React.ReactNode;
   className?: string;
   onClick?: () => void;
+  maxTilt?: number;
 }) {
-  const ref = useRef<HTMLDivElement | null>(null);
-  const [tilt, setTilt] = useState("perspective(1000px) rotateX(0deg) rotateY(0deg)");
+  const cardRef = useRef<HTMLDivElement | null>(null);
+  const sheenRef = useRef<HTMLDivElement | null>(null);
+  const stateRef = useRef({
+    targetRx: 0,
+    targetRy: 0,
+    currentRx: 0,
+    currentRy: 0,
+    rafId: 0,
+    active: false,
+  });
+
+  const animate = () => {
+    const st = stateRef.current;
+    st.currentRx += (st.targetRx - st.currentRx) * 0.14;
+    st.currentRy += (st.targetRy - st.currentRy) * 0.14;
+
+    if (cardRef.current) {
+      const lift = st.active ? -4 : 0;
+      cardRef.current.style.transform = `perspective(1100px) translate3d(0, ${lift}px, 0) rotateX(${st.currentRx.toFixed(2)}deg) rotateY(${st.currentRy.toFixed(2)}deg)`;
+    }
+
+    const done =
+      !st.active &&
+      Math.abs(st.currentRx) < 0.02 &&
+      Math.abs(st.currentRy) < 0.02;
+
+    if (done) {
+      if (cardRef.current) {
+        cardRef.current.style.transform =
+          "perspective(1100px) translate3d(0, 0, 0) rotateX(0deg) rotateY(0deg)";
+      }
+      st.rafId = 0;
+      return;
+    }
+
+    st.rafId = requestAnimationFrame(animate);
+  };
 
   const onMove = (e: React.MouseEvent<HTMLDivElement>) => {
-    const el = ref.current;
+    const el = cardRef.current;
     if (!el) return;
     const r = el.getBoundingClientRect();
-    const rx = ((e.clientY - r.top - r.height / 2) / (r.height / 2)) * -3.2;
-    const ry = ((e.clientX - r.left - r.width / 2) / (r.width / 2)) * 3.2;
-    setTilt(`perspective(1000px) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg)`);
+    const px = (e.clientX - r.left) / r.width;
+    const py = (e.clientY - r.top) / r.height;
+
+    const st = stateRef.current;
+    st.active = true;
+    st.targetRx = (0.5 - py) * (maxTilt * 2);
+    st.targetRy = (px - 0.5) * (maxTilt * 2);
+
+    if (sheenRef.current) {
+      sheenRef.current.style.opacity = "1";
+      sheenRef.current.style.background = `radial-gradient(460px circle at ${(px * 100).toFixed(1)}% ${(py * 100).toFixed(1)}%, rgba(26, 56, 250, 0.08), rgba(255, 255, 255, 0.45) 35%, transparent 72%)`;
+    }
+
+    if (!st.rafId) {
+      st.rafId = requestAnimationFrame(animate);
+    }
   };
+
+  const onLeave = () => {
+    const st = stateRef.current;
+    st.active = false;
+    st.targetRx = 0;
+    st.targetRy = 0;
+    if (sheenRef.current) {
+      sheenRef.current.style.opacity = "0";
+    }
+    if (!st.rafId) {
+      st.rafId = requestAnimationFrame(animate);
+    }
+  };
+
+  useEffect(() => {
+    return () => {
+      if (stateRef.current.rafId) {
+        cancelAnimationFrame(stateRef.current.rafId);
+      }
+    };
+  }, []);
 
   return (
     <div
-      ref={ref}
+      ref={cardRef}
       onClick={onClick}
       onMouseMove={onMove}
-      onMouseLeave={() => setTilt("perspective(1000px) rotateX(0deg) rotateY(0deg)")}
-      style={{
-        transform: tilt,
-        transition: "transform 280ms cubic-bezier(0.22, 1, 0.36, 1)",
-      }}
-      className={`lusion-tilt-surface ${className}`}
+      onMouseLeave={onLeave}
+      style={{ willChange: "transform" }}
+      className={`group lusion-tilt-surface ${className}`}
     >
-      {children}
+      <div
+        ref={sheenRef}
+        aria-hidden="true"
+        className="lusion-tilt-sheen"
+      />
+      <div className="relative z-10 h-full">{children}</div>
     </div>
   );
 }
