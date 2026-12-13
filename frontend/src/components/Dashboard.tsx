@@ -20,6 +20,7 @@ import {
   LusionPillButton,
   LusionTiltSurface,
 } from "./lusion/LusionUI";
+import { LokiHeadline } from "./lusion/LokiHeadline";
 import { evaluateListingHealth } from "../healthCheck";
 import { formatPrice, parsePriceNumbers } from "../price";
 import type { ConfigResponse, SessionListing } from "../types";
@@ -198,9 +199,10 @@ export function Dashboard({
               <span className="lusion-hero-eyebrow">
                 AI RESALE ATELIER · OLX &amp; FB AUTOFILL
               </span>
-              <h1 className="lusion-hero-headline">
-                We turn product photos into live marketplace listings.
-              </h1>
+              <LokiHeadline
+                text="We turn product photos into live marketplace listings."
+                className="lusion-hero-headline"
+              />
               <div className="lusion-hero-capsule">
                 <LusionPillButton variant="cobalt" onClick={onStartListing}>
                   Start studio

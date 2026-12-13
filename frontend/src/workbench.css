@@ -2828,3 +2828,58 @@ html[data-ui="lusion"] .lusion-archive-tile:hover .lusion-tile-arrow {
   opacity: 1;
   transform: translateX(0);
 }
+
+/* Section shells: headings float on open canvas, no outer frame line ------ */
+html[data-ui="lusion"] .lusion-studio-section,
+html[data-ui="lusion"] .lusion-archive {
+  position: relative;
+  z-index: 10;
+  width: 100%;
+  max-width: 80rem;
+  margin-left: auto;
+  margin-right: auto;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  border-radius: 0;
+  outline: none;
+}
+
+html[data-ui="lusion"] .lusion-studio-section .studio-surface {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  border-radius: 0;
+  overflow: visible;
+  /* Kill Frost's infinite ice-breathe glow (animated box-shadow would
+     override the none above and draw the outer frame line). */
+  animation: pixlist-page-in-lg 0.45s ease both;
+}
+
+html[data-ui="lusion"] .lusion-studio-section .studio-surface::before {
+  background: none !important;
+  content: none !important;
+}
+
+/* Equal-height split row: stretch + flex column cards ---------------------- */
+@media (min-width: 1024px) {
+  html[data-ui="lusion"] .lusion-studio-section .studio-surface {
+    align-items: stretch;
+  }
+}
+
+html[data-ui="lusion"] .lusion-panel-photo,
+html[data-ui="lusion"] .lusion-panel-details {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+html[data-ui="lusion"] .lusion-panel-photo > div:nth-child(2),
+html[data-ui="lusion"] .lusion-panel-details > div:nth-child(2) {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  height: 100%;
+  min-height: 0;
+}

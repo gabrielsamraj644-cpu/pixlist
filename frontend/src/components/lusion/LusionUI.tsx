@@ -133,6 +133,25 @@ export function LusionTiltSurface({
   const onMove = (e: React.MouseEvent<HTMLDivElement>) => {
     const el = cardRef.current;
     if (!el) return;
+
+    // Rock-solid while typing: if focus is in a form field inside this
+    // card, hold tilt at zero (resumes automatically on the next move
+    // after focus leaves the field).
+    const focusedEl = document.activeElement;
+    const isTyping =
+      focusedEl instanceof HTMLElement &&
+      el.contains(focusedEl) &&
+      /INPUT|TEXTAREA|SELECT/.test(focusedEl.tagName);
+    if (isTyping) {
+      const st = stateRef.current;
+      st.active = false;
+      st.targetRx = 0;
+      st.targetRy = 0;
+      if (sheenRef.current) sheenRef.current.style.opacity = "0";
+      if (!st.rafId) st.rafId = requestAnimationFrame(animate);
+      return;
+    }
+
     const r = el.getBoundingClientRect();
     const px = (e.clientX - r.left) / r.width;
     const py = (e.clientY - r.top) / r.height;

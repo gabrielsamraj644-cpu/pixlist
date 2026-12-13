@@ -324,10 +324,13 @@ export function ListingResults({
   }, []);
   const [copiedField, setCopiedField] = useState<string | null>(null);
   const copyTimer = useRef<number | null>(null);
+  const [summaryCopied, setSummaryCopied] = useState(false);
+  const summaryTimer = useRef<number | null>(null);
 
   useEffect(
     () => () => {
       if (copyTimer.current) window.clearTimeout(copyTimer.current);
+      if (summaryTimer.current) window.clearTimeout(summaryTimer.current);
     },
     [],
   );
@@ -360,6 +363,47 @@ export function ListingResults({
     if (copyWithFallback(text)) markCopied();
     else toast("Could not copy to the clipboard", "error");
   }, [onExported]);
+
+  // Lusion one-click summary: Title + Price + Condition + Description.
+  const copySummary = useCallback(() => {
+    const condition = details?.condition?.trim();
+    const description = draft.detailedDescription || draft.shortDescription;
+    const text = [
+      draft.productName ? `Title: ${draft.productName}` : "",
+      draft.suggestedPrice
+        ? `Price: ${formatPrice(draft.suggestedPrice) || draft.suggestedPrice}`
+        : "",
+      condition ? `Condition: ${condition}` : "",
+      description ? `Description: ${description}` : "",
+    ]
+      .filter(Boolean)
+      .join("\n\n");
+    if (!text.trim()) {
+      toast("No listing details to copy", "info");
+      return;
+    }
+    const markCopied = () => {
+      setSummaryCopied(true);
+      onExported?.();
+      if (summaryTimer.current) window.clearTimeout(summaryTimer.current);
+      summaryTimer.current = window.setTimeout(
+        () => setSummaryCopied(false),
+        2000,
+      );
+    };
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard
+        .writeText(text)
+        .then(markCopied)
+        .catch(() => {
+          if (copyWithFallback(text)) markCopied();
+          else toast("Could not copy to the clipboard", "error");
+        });
+      return;
+    }
+    if (copyWithFallback(text)) markCopied();
+    else toast("Could not copy to the clipboard", "error");
+  }, [details, draft, onExported]);
 
   const update = useCallback(
     <K extends keyof ProductListing>(key: K, value: ProductListing[K]) => {
@@ -1534,13 +1578,8 @@ export function ListingResults({
                     </button>
                   ))}
                 {uiVersion === "lusion" ? (
-                  <LusionPillButton
-                    variant="light"
-                    onClick={() => copy(exportText, "Full listing")}
-                  >
-                    {copiedField === "Full listing"
-                      ? "Copied"
-                      : "Copy listing"}
+                  <LusionPillButton variant="light" onClick={copySummary}>
+                    {summaryCopied ? "Copied ✓" : "Copy listing"}
                   </LusionPillButton>
                 ) : (
                   <button
