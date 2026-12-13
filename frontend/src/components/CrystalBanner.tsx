@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from "react";
+import { KineticDecodeText } from "./spatial/SpatialPrimitives";
 
 /**
  * Compact icy banner for Create listing / History.
@@ -27,10 +28,12 @@ export default function CrystalBanner({
   title,
   subtitle,
   children,
+  kinetic = false,
 }: {
   title: string;
   subtitle?: string;
   children?: ReactNode;
+  kinetic?: boolean;
 }) {
   const ref = useRef<HTMLElement | null>(null);
 
@@ -58,7 +61,16 @@ export default function CrystalBanner({
         <div className="crystal crystal-3">{POLYHEDRON}</div>
       </div>
       <div className="page-banner-copy">
-        <h1>{title}</h1>
+        <h1>
+          {kinetic ? (
+            <KineticDecodeText
+              text={title}
+              className="text-3xl font-semibold tracking-tight text-white"
+            />
+          ) : (
+            title
+          )}
+        </h1>
         {subtitle && <p>{subtitle}</p>}
       </div>
       {children && <div className="page-banner-right">{children}</div>}

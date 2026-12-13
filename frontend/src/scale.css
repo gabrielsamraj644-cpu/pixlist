@@ -1,7 +1,7 @@
 /* ===========================================================================
    Shared scale tokens + Frost mirrors of the JOB1 size trims + theme fade.
    Loaded between index.css (Frost icy base) and workbench.css (Ledger, scoped
-   under html[data-ui="ledger"]). Small text floor stays 13px everywhere.
+   under html[data-ui="spatial"]). Small text floor stays 13px everywhere.
    =========================================================================== */
 
 :root {
@@ -358,7 +358,7 @@ html[data-ui="frost"][data-theme="light"] .wordmark-name {
   color: var(--ink);
 }
 
-html[data-ui="ledger"] .wordmark-name {
+html[data-ui="spatial"] .wordmark-name {
   font-family: "Plus Jakarta Sans", Inter, "Segoe UI", sans-serif;
   letter-spacing: -0.02em;
 }
@@ -380,7 +380,7 @@ html[data-ui="frost"][data-theme="light"] .wordmark-sub {
   color: var(--ink-3);
 }
 
-html[data-ui="ledger"] .wordmark-sub {
+html[data-ui="spatial"] .wordmark-sub {
   font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
   font-weight: 700;
   text-transform: uppercase;
@@ -646,12 +646,12 @@ html[data-ui] .main-shell.is-route-incoming .page-content {
 }
 
 /* No Frost colours leaking into Ledger nav fades (and vice versa) --------- */
-html[data-ui="ledger"] .main-shell::before {
+html[data-ui="spatial"] .main-shell::before {
   background: var(--bg);
   background-image: none;
 }
 
-html[data-ui="ledger"] body {
+html[data-ui="spatial"] body {
   background-color: var(--bg);
 }
 
@@ -703,6 +703,50 @@ html[data-ui] .health-item {
 /* Quick Start card is Studio Light only (Frost keeps its hero) ------------ */
 html[data-ui="frost"] .quickstart-card {
   display: none;
+}
+
+/* Spatial primitives fallback (hex arbitrary utilities are not generated
+   by this Tailwind build, so the luminous/glass looks live here) ---------- */
+.spatial-glass-card {
+  background: rgba(11, 13, 20, 0.65);
+}
+
+.spatial-pill-luminous {
+  background-image: linear-gradient(90deg, #38bdf8, #6366f1);
+  color: #06070b;
+  box-shadow: 0 0 25px rgba(56, 189, 248, 0.3);
+}
+
+.spatial-pill-luminous:hover {
+  box-shadow: 0 0 35px rgba(56, 189, 248, 0.5);
+}
+
+.spatial-pill-glass {
+  background: rgba(255, 255, 255, 0.06);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.spatial-pill-glass:hover {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(56, 189, 248, 0.5);
+}
+
+/* Spatial: the WebGL canvas owns the background — shells stay transparent - */
+html[data-ui="spatial"] body,
+html[data-ui="spatial"] #root,
+html[data-ui="spatial"] .app-shell,
+html[data-ui="spatial"] .app-body,
+html[data-ui="spatial"] .main-shell,
+html[data-ui="spatial"] .page-content {
+  background-color: transparent !important;
+  background-image: none !important;
+}
+
+html[data-ui="spatial"] .main-shell,
+html[data-ui="spatial"] .page-content {
+  position: relative;
+  z-index: 10;
 }
 
 /* Recent-row extras are shown only in Studio Light ------------------------- */

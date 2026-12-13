@@ -14,6 +14,11 @@ import { lazy, Suspense } from "react";
 import { BASE_URL } from "../api";
 import { useCountUp } from "../useCountUp";
 import Wordmark from "./Wordmark";
+import {
+  KineticDecodeText,
+  SpatialGlassCard,
+  SpatialPillButton,
+} from "./spatial/SpatialPrimitives";
 import { evaluateListingHealth } from "../healthCheck";
 import { formatPrice, parsePriceNumbers } from "../price";
 import type { ConfigResponse, SessionListing } from "../types";
@@ -32,7 +37,7 @@ interface DashboardProps {
   onOpenListing: (item: SessionListing) => void;
   onViewHistory: () => void;
   onRetryConfig: () => void;
-  uiVersion?: "frost" | "ledger";
+  uiVersion?: "frost" | "spatial";
   onQuickDropFile?: (file: File) => void;
 }
 
@@ -155,7 +160,113 @@ export function Dashboard({
 
   return (
     <div className="dashboard-view">
-      {uiVersion === "ledger" && (
+      {uiVersion === "spatial" && (
+        <>
+          <section
+            aria-label="Create a listing"
+            onDragOver={(event) => event.preventDefault()}
+            onDrop={(event) => {
+              event.preventDefault();
+              const file = event.dataTransfer.files?.[0];
+              if (file && file.type.startsWith("image/")) {
+                onQuickDropFile?.(file);
+              } else {
+                onStartListing();
+              }
+            }}
+          >
+            <SpatialGlassCard>
+              <div className="px-7 py-7 sm:px-9">
+                <h2 className="m-0">
+                  <KineticDecodeText
+                    text="Drop a product photo. Launch a live listing."
+                    className="text-3xl font-semibold tracking-tight text-white"
+                  />
+                </h2>
+                <div className="mt-5 flex flex-wrap items-center gap-x-8 gap-y-3 text-sm text-slate-300">
+                  <span>
+                    Portfolio{" "}
+                    <strong className="tabular-nums text-cyan-300">
+                      {combinedValue}
+                    </strong>
+                  </span>
+                  <span>
+                    <strong className="tabular-nums text-white">
+                      {history.length}
+                    </strong>{" "}
+                    active {history.length === 1 ? "draft" : "drafts"}
+                  </span>
+                  <span className="inline-flex items-center gap-2">
+                    <span className="summary-dot" aria-hidden="true" />
+                    OLX &amp; Facebook Extension Ready
+                  </span>
+                </div>
+                <div className="mt-6">
+                  <SpatialPillButton
+                    variant="luminous"
+                    onClick={onStartListing}
+                  >
+                    Start a listing
+                  </SpatialPillButton>
+                </div>
+              </div>
+            </SpatialGlassCard>
+          </section>
+
+          <section className="spatial-bento" aria-label="Recent listings">
+            {history.length === 0 ? (
+              <p className="spatial-empty">
+                No drafts yet — drop a photo above to create your first
+                listing.
+              </p>
+            ) : (
+              history.map((item) => {
+                const itemScore = evaluateListingHealth(
+                  item.listing,
+                  item.details,
+                ).score;
+                return (
+                  <SpatialGlassCard
+                    key={item.id}
+                    onClick={() => onOpenListing(item)}
+                  >
+                    <div className="cursor-pointer">
+                      {item.imageSrcs[0] ? (
+                        <img
+                          className="aspect-[16/10] w-full object-cover"
+                          src={item.imageSrcs[0]}
+                          alt=""
+                        />
+                      ) : (
+                        <div className="aspect-[16/10] w-full bg-white/[0.04]" />
+                      )}
+                      <div className="px-4 pt-3">
+                        <div className="truncate text-sm font-semibold text-white">
+                          {item.listing.productName || "Untitled product"}
+                        </div>
+                        <div className="mt-2 flex items-center justify-between gap-2">
+                          <span className="recent-score-pill">
+                            {itemScore}% ready
+                          </span>
+                          <span className="text-sm tabular-nums text-cyan-300">
+                            {formatPrice(item.listing.suggestedPrice) ||
+                              "No price"}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="px-4 pb-4 pt-1 text-sm text-cyan-300 opacity-0 transition-opacity duration-300 group-hover:opacity-100">
+                        Open in studio →
+                      </div>
+                    </div>
+                  </SpatialGlassCard>
+                );
+              })
+            )}
+          </section>
+        </>
+      )}
+
+      {uiVersion === "spatial" && (
         <>
           <section className="kpi-strip" aria-label="Workspace summary">
             <div className="kpi-card">
@@ -510,7 +621,7 @@ export function Dashboard({
                         ·
                       </span>
                       {item.listing.category || "Uncategorised"} ·{" "}
-                      {uiVersion === "ledger"
+                      {uiVersion === "spatial"
                         ? relativeTime(item.generatedAt)
                         : timeLabel(item.generatedAt)}
                     </span>

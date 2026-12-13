@@ -17,6 +17,11 @@ import { History } from "./components/History";
 import { Sidebar } from "./components/Sidebar";
 import Wordmark from "./components/Wordmark";
 import MotionCheck from "./components/MotionCheck";
+import { SpatialShaderCanvas } from "./components/spatial/SpatialShaderCanvas";
+import {
+  KineticDecodeText,
+  SpatialPillButton,
+} from "./components/spatial/SpatialPrimitives";
 import { MOTION } from "./motion";
 import { ToastProvider } from "./components/Toast";
 import {
@@ -144,32 +149,36 @@ function whenAssetsReady(): Promise<void> {
   return assetsReadyPromise;
 }
 
-function initialUiVersion(): "frost" | "ledger" {
+function initialUiVersion(): "frost" | "spatial" {
   const rawUi = document.documentElement.dataset.ui;
-  const initial = rawUi === "ledger" || rawUi === "v2" ? "ledger" : "frost";
+  const initial =
+    rawUi === "frost" || rawUi === "v1" ? "frost" : "spatial";
   document.documentElement.dataset.ui = initial;
   return initial;
 }
 
 /**
- * Brightness default per version: Ledger defaults to light, Frost to dark.
+ * Brightness per version: Spatial and Frost both default to dark.
  * A brightness the user picked inside a version is remembered per version
- * (pixlist-theme-<version>); the legacy shared key is the next fallback.
+ * (pixlist-theme-<version>, with the old ledger key migrated for Spatial);
+ * the legacy shared key is the next fallback.
  */
 function brightnessForVersion(
-  version: "frost" | "ledger",
+  version: "frost" | "spatial",
 ): "dark" | "light" {
   try {
-    const perVersion = window.localStorage.getItem(
-      `pixlist-theme-${version}`,
-    );
+    const perVersion =
+      window.localStorage.getItem(`pixlist-theme-${version}`) ||
+      (version === "spatial"
+        ? window.localStorage.getItem("pixlist-theme-ledger")
+        : null);
     if (perVersion === "light" || perVersion === "dark") return perVersion;
     const legacy = window.localStorage.getItem("pixlist-theme");
     if (legacy === "light" || legacy === "dark") return legacy;
   } catch {
     /* storage blocked: fall through to the version default */
   }
-  return version === "ledger" ? "light" : "dark";
+  return "dark";
 }
 
 export default function App() {
@@ -228,7 +237,7 @@ export default function App() {
         const version =
           document.documentElement.dataset.ui === "frost"
             ? "frost"
-            : "ledger";
+            : "spatial";
         window.localStorage.setItem(`pixlist-theme-${version}`, next);
       } catch {
         /* session-only fallback */
@@ -237,23 +246,23 @@ export default function App() {
     });
   }, []);
 
-  // Interface version: "ledger" (workbench, default) or "frost" (icy). The inline
+  // Interface version: "spatial" (workbench, default) or "frost" (icy). The inline
   // script in index.html sets data-ui before first paint; this state mirrors
   // it for React (Dashboard hero) and the topbar toggle. Storage failures
   // fall back to session-only.
-  const [uiVersion, setUiVersion] = useState<"frost" | "ledger">(
+  const [uiVersion, setUiVersion] = useState<"frost" | "spatial">(
     initialUiVersion,
   );
 
   // Branded loading screen shown briefly whenever the version switches.
   const [themeLoader, setThemeLoader] = useState<{
-    target: "frost" | "ledger";
+    target: "frost" | "spatial";
     leaving: boolean;
   } | null>(null);
   const themeLoaderTimers = useRef<number[]>([]);
   const themeLoaderSeq = useRef(0);
 
-  const handleSetUiVersion = useCallback((next: "frost" | "ledger") => {
+  const handleSetUiVersion = useCallback((next: "frost" | "spatial") => {
     document.documentElement.dataset.ui = next;
     try {
       window.localStorage.setItem("pixlist-theme-version", next);
@@ -909,6 +918,7 @@ export default function App() {
   return (
     <MotionConfig reducedMotion="user">
     <ToastProvider>
+      {uiVersion === "spatial" && <SpatialShaderCanvas />}
       {introPhase !== "gone" && (
         <motion.div
           className="intro-overlay"
@@ -998,7 +1008,16 @@ export default function App() {
                   <span className="breadcrumb-current">{breadcrumb}</span>
                 </div>
                 {view === "overview" && (
-                  <h1 className="page-title">{pageTitle}</h1>
+                  <h1 className="page-title">
+                    {uiVersion === "spatial" ? (
+                      <KineticDecodeText
+                        text={pageTitle}
+                        className="text-3xl font-semibold tracking-tight text-white"
+                      />
+                    ) : (
+                      pageTitle
+                    )}
+                  </h1>
                 )}
               </div>
             </div>
@@ -1020,12 +1039,12 @@ export default function App() {
                 </button>
                 <button
                   type="button"
-                  className={uiVersion === "ledger" ? "is-active" : ""}
-                  aria-pressed={uiVersion === "ledger"}
-                  title="Studio Light — daylight design"
-                  onClick={() => handleSetUiVersion("ledger")}
+                  className={uiVersion === "spatial" ? "is-active" : ""}
+                  aria-pressed={uiVersion === "spatial"}
+                  title="Spatial — fluid glass design"
+                  onClick={() => handleSetUiVersion("spatial")}
                 >
-                  Studio Light
+                  Spatial
                 </button>
               </div>
               <button
@@ -1060,6 +1079,13 @@ export default function App() {
                   <RotateCcw size={13} strokeWidth={2} aria-hidden />
                   <span className="btn-label">Start over</span>
                 </button>
+              ) : uiVersion === "spatial" ? (
+                <SpatialPillButton
+                  variant="luminous"
+                  onClick={() => handleNavigate("studio")}
+                >
+                  Create listing
+                </SpatialPillButton>
               ) : (
                 <button
                   type="button"
@@ -1075,7 +1101,10 @@ export default function App() {
 
           <main className="page-content">
             <div hidden={view !== "studio"}>
-              <CrystalBanner title="Create listing" />
+              <CrystalBanner
+                title="Create listing"
+                kinetic={uiVersion === "spatial"}
+              />
 
               <div className="studio-surface">
                 <section
@@ -1093,7 +1122,7 @@ export default function App() {
                         read.
                       </p>
                     </div>
-                    {!(uiVersion === "ledger" && !upload.ready) && (
+                    {!(uiVersion === "spatial" && !upload.ready) && (
                       <span
                         className={`chip${upload.ready ? " chip-accent" : ""}`}
                       >
@@ -1128,6 +1157,7 @@ export default function App() {
                   onGenerate={handleGenerate}
                   onReview={scrollToEditor}
                   onRetryConfig={refreshStatus}
+                  uiVersion={uiVersion}
                 />
               </div>
 
@@ -1200,6 +1230,7 @@ export default function App() {
               <CrystalBanner
                 title="Listing history"
                 subtitle="Reopen a saved draft and keep refining it."
+                kinetic={uiVersion === "spatial"}
               >
                 <span className="banner-count">
                   {history.length}{" "}

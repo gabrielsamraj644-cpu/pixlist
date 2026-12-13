@@ -4,7 +4,7 @@
  * exactly one place. Frost: clean sans; Ledger: heading serif.
  */
 interface WordmarkProps {
-  uiVersion?: "frost" | "ledger";
+  uiVersion?: "frost" | "spatial";
   /** "stacked" = icon + name/sub copy; "inline" = name only (hero label). */
   variant?: "stacked" | "inline";
   size?: "md" | "lg";

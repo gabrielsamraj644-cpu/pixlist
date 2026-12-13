@@ -23,6 +23,7 @@ import {
   parsePriceNumbers,
 } from "../price";
 import { AnimatePresence, motion } from "framer-motion";
+import { SpatialPillButton } from "./spatial/SpatialPrimitives";
 import { EASE_OUT_EXPO, MOTION } from "../motion";
 import { useCountUp } from "../useCountUp";
 import type { ProductDetails, ProductListing } from "../types";
@@ -39,7 +40,7 @@ interface ListingResultsProps {
   details?: ProductDetails;
   currency?: string;
   onCurrencyChange?: (currency: string) => void;
-  uiVersion?: "frost" | "ledger";
+  uiVersion?: "frost" | "spatial";
 }
 
 function cleanList(values: string[]): string[] {
@@ -1513,39 +1514,64 @@ export function ListingResults({
                 >
                   Sell on Facebook ↗
                 </a>
-                {extensionReady && (
+                {extensionReady &&
+                  (uiVersion === "spatial" ? (
+                    <SpatialPillButton
+                      variant="luminous"
+                      onClick={sendToAutofill}
+                    >
+                      Send to autofill
+                    </SpatialPillButton>
+                  ) : (
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-sm"
+                      onClick={sendToAutofill}
+                      title="Send this draft to the Pixlist Autofill extension (OLX / Facebook)"
+                    >
+                      <Sparkles size={12} strokeWidth={2} aria-hidden />
+                      Send to autofill
+                    </button>
+                  ))}
+                {uiVersion === "spatial" ? (
+                  <SpatialPillButton
+                    variant="glass"
+                    onClick={() => copy(exportText, "Full listing")}
+                  >
+                    {copiedField === "Full listing"
+                      ? "Copied"
+                      : "Copy listing"}
+                  </SpatialPillButton>
+                ) : (
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => copy(exportText, "Full listing")}
+                  >
+                    {copiedField === "Full listing" ? (
+                      <Check size={12} strokeWidth={2.6} aria-hidden />
+                    ) : (
+                      <Copy size={12} strokeWidth={2} aria-hidden />
+                    )}
+                    {copiedField === "Full listing"
+                      ? "Copied"
+                      : "Copy listing"}
+                  </button>
+                )}
+                {uiVersion === "spatial" ? (
+                  <SpatialPillButton variant="luminous" onClick={download}>
+                    Download .txt
+                  </SpatialPillButton>
+                ) : (
                   <button
                     type="button"
                     className="btn btn-primary btn-sm"
-                    onClick={sendToAutofill}
-                    title="Send this draft to the Pixlist Autofill extension (OLX / Facebook)"
+                    onClick={download}
                   >
-                    <Sparkles size={12} strokeWidth={2} aria-hidden />
-                    Send to autofill
+                    <Download size={12} strokeWidth={2} aria-hidden />
+                    Download .txt
                   </button>
                 )}
-                <button
-                  type="button"
-                  className="btn btn-secondary btn-sm"
-                  onClick={() => copy(exportText, "Full listing")}
-                >
-                  {copiedField === "Full listing" ? (
-                    <Check size={12} strokeWidth={2.6} aria-hidden />
-                  ) : (
-                    <Copy size={12} strokeWidth={2} aria-hidden />
-                  )}
-                  {copiedField === "Full listing"
-                    ? "Copied"
-                    : "Copy listing"}
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-primary btn-sm"
-                  onClick={download}
-                >
-                  <Download size={12} strokeWidth={2} aria-hidden />
-                  Download .txt
-                </button>
               </div>
             </div>
           </div>

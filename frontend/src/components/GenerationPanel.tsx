@@ -10,6 +10,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { ProductDetailsForm } from "./ProductDetails";
+import { SpatialPillButton } from "./spatial/SpatialPrimitives";
 import { DETECTION_LABELS } from "../details";
 import type {
   ConfigResponse,
@@ -33,6 +34,7 @@ interface GenerationPanelProps {
   onGenerate: () => void;
   onReview: () => void;
   onRetryConfig: () => void;
+  uiVersion?: "frost" | "spatial";
 }
 
 // Honest pipeline: detection (when Auto) already ran at upload time. The
@@ -148,6 +150,7 @@ export function GenerationPanel({
   onGenerate,
   onReview,
   onRetryConfig,
+  uiVersion = "frost",
 }: GenerationPanelProps) {
   const [elapsed, setElapsed] = useState(0);
   const isGenerating = generation.state === "generating";
@@ -302,6 +305,22 @@ export function GenerationPanel({
       )}
 
       <div className="generate-wrap">
+        {uiVersion === "spatial" ? (
+          <SpatialPillButton
+            variant="luminous"
+            className="w-full"
+            disabled={!fileReady || isGenerating}
+            onClick={onGenerate}
+          >
+            {isGenerating
+              ? `Generating listing · ${formatElapsed(elapsed)}`
+              : isDone
+                ? "Regenerate listing"
+                : generation.state === "error"
+                  ? "Try again"
+                  : "Generate listing"}
+          </SpatialPillButton>
+        ) : (
         <button
           type="button"
           className={`btn btn-primary btn-lg btn-block${isGenerating ? " is-generating" : ""}`}
@@ -331,6 +350,7 @@ export function GenerationPanel({
             </span>
           )}
         </button>
+        )}
 
         <div className="generate-hint">
           {isGenerating

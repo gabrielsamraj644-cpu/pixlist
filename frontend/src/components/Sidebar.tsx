@@ -18,7 +18,7 @@ interface SidebarProps {
   backendOnline: boolean | null;
   config: ConfigResponse | null;
   historyCount: number;
-  uiVersion?: "frost" | "ledger";
+  uiVersion?: "frost" | "spatial";
 }
 
 type StatusTone = "ready" | "warn" | "offline";
@@ -141,7 +141,7 @@ export function Sidebar({
 
       <div className="sidebar-spacer" />
 
-      {uiVersion === "ledger" ? (
+      {uiVersion === "spatial" ? (
         <div className="sidebar-status sidebar-status--minimal" aria-live="polite">
           <span
             className={`sidebar-status-dot${

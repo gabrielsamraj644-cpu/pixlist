@@ -11,29 +11,28 @@
     <script>
       try {
         var ui = new URLSearchParams(location.search).get("ui");
-        var names = { v1: "frost", v2: "ledger", frost: "frost", ledger: "ledger" };
+        var names = { v1: "frost", v2: "spatial", frost: "frost", ledger: "spatial" };
         var stored = null;
         try {
           stored =
             localStorage.getItem("pixlist-theme-version") ||
             localStorage.getItem("pixlist-ui-version");
         } catch (e) {}
-        document.documentElement.dataset.ui = names[ui] || names[stored] || "frost";
+        document.documentElement.dataset.ui = names[ui] || names[stored] || "spatial";
         var version = document.documentElement.dataset.ui;
         var bright = null;
         try {
           bright =
             localStorage.getItem("pixlist-theme-" + version) ||
+            (version === "spatial"
+              ? localStorage.getItem("pixlist-theme-ledger")
+              : null) ||
             localStorage.getItem("pixlist-theme");
         } catch (e) {}
         document.documentElement.dataset.theme =
-          bright === "light" || bright === "dark"
-            ? bright
-            : version === "ledger"
-              ? "light"
-              : "dark";
+          bright === "light" || bright === "dark" ? bright : "dark";
       } catch (e) {
-        document.documentElement.dataset.ui = "frost";
+        document.documentElement.dataset.ui = "spatial";
         document.documentElement.dataset.theme = "dark";
       }
     </script>

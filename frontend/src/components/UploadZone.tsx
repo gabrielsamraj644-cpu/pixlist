@@ -54,7 +54,7 @@ interface UploadZoneProps {
   value: UploadState;
   onChange: (next: UploadState) => void;
   disabled?: boolean;
-  uiVersion?: "frost" | "ledger";
+  uiVersion?: "frost" | "spatial";
 }
 
 export function UploadZone({
@@ -447,7 +447,7 @@ export function UploadZone({
         </div>
       )}
 
-      {uiVersion === "ledger" ? (
+      {uiVersion === "spatial" ? (
         <p className="upload-tip-line">
           Tip: Natural light and clear angles (front, back, labels) improve
           accuracy.
