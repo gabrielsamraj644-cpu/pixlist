@@ -31,14 +31,15 @@ export const MOTION = {
   routeSwap: 150,
   routeLeave: 210,
   routeTotal: 480,
-  /** Theme-switch branded loader. */
-  themeLoaderLeave: 600,
-  themeLoaderTotal: 850,
-  themeLoaderLeaveReduced: 220,
-  themeLoaderTotalReduced: 450,
-  /** First-load splash. */
-  splashHide: 600,
-  splashGone: 900,
+  /** Alabaster viewfinder loader (boot + theme switch): sheet leaves at
+   *  themeLoaderLeave, unmounts at themeLoaderTotal (750ms curved wipe).
+   *  Reduced motion keeps reading time but drops the slide. Mirrored by
+   *  the constants in StudioTransitionLoader.tsx — keep in sync. */
+  themeLoaderCommit: 400,
+  themeLoaderLeave: 2050,
+  themeLoaderTotal: 2850,
+  themeLoaderLeaveReduced: 1200,
+  themeLoaderTotalReduced: 1900,
   /** Overview hero ambient loop (the only infinite animation). */
   heroLoop: 6000,
 } as const;

@@ -22,7 +22,6 @@ import { ListingResults } from "./components/ListingResults";
 import { Dashboard } from "./components/Dashboard";
 import { History } from "./components/History";
 import { Sidebar } from "./components/Sidebar";
-import Wordmark from "./components/Wordmark";
 import MotionCheck from "./components/MotionCheck";
 import { LusionSculptureCanvas } from "./components/lusion/LusionSculptureCanvas";
 import {
@@ -30,8 +29,12 @@ import {
   LusionTiltSurface,
 } from "./components/lusion/LusionUI";
 import { KineticDecodeText } from "./components/lusion/LusionUI";
-import { LusionMenu } from "./components/lusion/LusionMenu";
-import { formatPrice, parsePriceNumbers } from "./price";
+import { PixlistLogo } from "./components/PixlistLogo";
+import {
+  LOADER_TOTAL_MS,
+  StudioTransitionLoader,
+} from "./components/StudioTransitionLoader";
+import { ThemeSwitcher } from "./components/ThemeSwitcher";
 
 /** Tilt ceramic panel wrapper used only in Lusion mode (plain fragment
  * otherwise). The rAF-damped tilt keeps transforms off React's render path
@@ -157,9 +160,8 @@ const VIEW_META: Record<AppView, { title: string; description: string; crumb: st
 };
 
 /**
- * Resolves once web fonts are ready and both logo images have loaded.
- * Loading screens (splash, theme switch) wait for this before hiding so
- * the wordmark never pops in unstyled. Cached: computed once per session.
+ * Resolves once web fonts are ready (the loaders render the geometric mark and
+ * wordmark, so waiting avoids a font swap behind the curtain). Cached.
  */
 let assetsReadyPromise: Promise<void> | null = null;
 function whenAssetsReady(): Promise<void> {
@@ -170,17 +172,6 @@ function whenAssetsReady(): Promise<void> {
     } catch {
       /* fonts API unavailable: proceed without it */
     }
-    await Promise.all(
-      ["/pixlist-icon.svg", "/pixlist-icon-frost.svg"].map(
-        (src) =>
-          new Promise<void>((resolve) => {
-            const img = new Image();
-            img.onload = () => resolve();
-            img.onerror = () => resolve();
-            img.src = src;
-          }),
-      ),
-    );
   })();
   return assetsReadyPromise;
 }
@@ -295,14 +286,14 @@ export default function App() {
     initialUiVersion,
   );
 
-  // Branded loading screen shown briefly whenever the version switches.
-  const [themeLoader, setThemeLoader] = useState<{
+  // Shutter preloader: shown on boot and on every interface switch. The real
+  // theme commit happens at 400ms, fully behind the opaque sheet.
+  const [booting, setBooting] = useState(true);
+  const [themeSwitch, setThemeSwitch] = useState<{
     target: "frost" | "lusion";
-    leaving: boolean;
+    seq: number;
   } | null>(null);
-  const themeLoaderTimers = useRef<number[]>([]);
   const themeLoaderSeq = useRef(0);
-  const [lusionMenuOpen, setLusionMenuOpen] = useState(false);
   // Lusion stage readout: IntersectionObserver only (no per-frame state;
   // the Three.js canvas reads window.scrollY itself, zero re-renders).
   const [activeStage, setActiveStage] = useState<0 | 1 | 2>(0);
@@ -330,7 +321,9 @@ export default function App() {
     return () => io.disconnect();
   }, [uiVersion, view]);
 
-  const handleSetUiVersion = useCallback((next: "frost" | "lusion") => {
+  /** Silent part of a theme switch: runs while the shutter fully covers the
+   *  app at ~400ms, so nothing can flash unstyled underneath. */
+  const commitUiVersion = useCallback((next: "frost" | "lusion") => {
     document.documentElement.dataset.ui = next;
     try {
       window.localStorage.setItem("pixlist-theme-version", next);
@@ -339,8 +332,8 @@ export default function App() {
       /* session-only fallback */
     }
     setUiVersion(next);
-    // Switching version also applies that version's default brightness
-    // (remembered per version) and returns to Overview, under the loader.
+    // Switching version also applies that version's remembered brightness
+    // and returns to Overview.
     const brightness = brightnessForVersion(next);
     document.documentElement.dataset.theme = brightness;
     setTheme(brightness);
@@ -351,46 +344,24 @@ export default function App() {
     } else {
       window.scrollTo(0, 0);
     }
-    const reduced = window.matchMedia(
-      "(prefers-reduced-motion: reduce)",
-    ).matches;
-    themeLoaderTimers.current.forEach((timer) =>
-      window.clearTimeout(timer),
-    );
-    const seq = ++themeLoaderSeq.current;
-    setThemeLoader({ target: next, leaving: false });
-    void whenAssetsReady().then(() => {
-      if (seq !== themeLoaderSeq.current) return;
-      themeLoaderTimers.current = [
-        window.setTimeout(
-          () =>
-            setThemeLoader((previous) =>
-              previous ? { ...previous, leaving: true } : previous,
-            ),
-          reduced ? MOTION.themeLoaderLeaveReduced : MOTION.themeLoaderLeave,
-        ),
-        window.setTimeout(
-          () => setThemeLoader(null),
-          reduced
-            ? MOTION.themeLoaderTotalReduced
-            : MOTION.themeLoaderTotal,
-        ),
-      ];
-    });
   }, []);
 
-  // Theme-aware favicon: Frost tile vs Ledger tag.
+  const handleSetUiVersion = useCallback(
+    (next: "frost" | "lusion") => {
+      if (next === uiVersion) return;
+      themeLoaderSeq.current += 1;
+      setThemeSwitch({ target: next, seq: themeLoaderSeq.current });
+    },
+    [uiVersion],
+  );
+
+  // Boot shutter: hold the curtain for its fixed choreography, then unmount.
   useEffect(() => {
-    const href =
-      uiVersion === "frost"
-        ? "/pixlist-icon-frost.svg"
-        : "/pixlist-icon.svg";
-    document
-      .querySelectorAll('link[rel="icon"], link[rel="apple-touch-icon"]')
-      .forEach((link) => {
-        link.setAttribute("href", href);
-      });
-  }, [uiVersion]);
+    void whenAssetsReady();
+    const timer = window.setTimeout(() => setBooting(false), LOADER_TOTAL_MS);
+    return () => window.clearTimeout(timer);
+  }, []);
+
   const [currencyPref, setCurrencyPref] = useState<string | null>(() => {
     try {
       return window.localStorage.getItem("pixlist-currency");
@@ -880,7 +851,6 @@ export default function App() {
   // (inertial cleanup: no wheel hijack, no continuous state updates).
   const glideToSection = useCallback(
     (sectionId: string) => {
-      setLusionMenuOpen(false);
       const scroll = () =>
         document
           .getElementById(sectionId)
@@ -902,11 +872,6 @@ export default function App() {
 
   const glideToStudio = useCallback(
     () => glideToSection("lusion-studio"),
-    [glideToSection],
-  );
-
-  const glideToArchive = useCallback(
-    () => glideToSection("lusion-archive"),
     [glideToSection],
   );
 
@@ -996,19 +961,6 @@ export default function App() {
   const isStudio = view === "studio";
   // Stage shown in the Lusion header readout / dot rail (IO-driven).
   const effectiveStage: 0 | 1 | 2 = activeStage;
-  // Menu preview data (mirrors Dashboard's portfolio math).
-  const menuPortfolioValue = (() => {
-    const priced = history
-      .map((item) => parsePriceNumbers(item.listing.suggestedPrice))
-      .filter((numbers) => numbers.length > 0);
-    return priced.length
-      ? `₹${Math.round(
-          priced.reduce((sum, ns) => sum + Math.min(...ns), 0),
-        ).toLocaleString("en-IN")} – ₹${Math.round(
-          priced.reduce((sum, ns) => sum + Math.max(...ns), 0),
-        ).toLocaleString("en-IN")}`
-      : "—";
-  })();
   const canReset =
     Boolean(upload.files.length || upload.error) ||
     generation.state !== "idle";
@@ -1176,19 +1128,20 @@ export default function App() {
       {uiVersion === "lusion" && (
         <div className="lusion-grain" aria-hidden="true" />
       )}
-      {themeLoader && (
-        <div
-          className={`theme-loader theme-loader--${themeLoader.target}${
-            themeLoader.leaving ? " is-leaving" : ""
-          }`}
-          role="status"
-          aria-label={`Switching to ${themeLoader.target === "frost" ? "Frost" : "Ledger"} theme`}
-        >
-          <Wordmark uiVersion={themeLoader.target} size="lg" />
-          <div className="theme-loader-bar" aria-hidden="true">
-            <span />
-          </div>
-        </div>
+      {themeSwitch && (
+        <StudioTransitionLoader
+          key={`switch-${themeSwitch.seq}`}
+          mode="switch"
+          target={themeSwitch.target}
+          onCommit={() => commitUiVersion(themeSwitch.target)}
+          onDone={() => setThemeSwitch(null)}
+        />
+      )}
+      {booting && (
+        <StudioTransitionLoader
+          mode="boot"
+          onDone={() => setBooting(false)}
+        />
       )}
       {routeAnim && (
         <div
@@ -1197,7 +1150,11 @@ export default function App() {
           }`}
           aria-hidden="true"
         >
-          <Wordmark uiVersion={uiVersion} />
+          <PixlistLogo
+            size={36}
+            variant={theme === "dark" ? "light" : "dark"}
+            showWordmark
+          />
           <div className="route-transition-bar">
             <span />
           </div>
@@ -1213,101 +1170,20 @@ export default function App() {
                 onClick={glideToHero}
                 aria-label="Pixlist — back to studio hero"
               >
-                PIXLIST
+                <PixlistLogo size={24} variant="dark" showWordmark />
               </button>
               <span className="lusion-stage-readout" aria-hidden="true">
                 {["01 / STUDIO", "02 / CREATE", "03 / ARCHIVE"][effectiveStage]}
               </span>
             </div>
             <div className="lusion-header-actions">
-              <div
-                className="ui-version-toggle"
-                role="group"
-                aria-label="Interface version"
-              >
-                <button
-                  type="button"
-                  aria-pressed={false}
-                  onClick={() => handleSetUiVersion("frost")}
-                >
-                  Frost
-                </button>
-                <button
-                  type="button"
-                  className="is-active"
-                  aria-pressed={true}
-                  onClick={() => handleSetUiVersion("lusion")}
-                >
-                  Lusion
-                </button>
-              </div>
-              <LusionPillButton variant="dark" onClick={glideToStudio}>
-                Create
-              </LusionPillButton>
-              <LusionPillButton variant="light" onClick={glideToArchive}>
-                Archive
-              </LusionPillButton>
-              <LusionPillButton
+              <ThemeSwitcher
+                value={uiVersion}
+                onChange={handleSetUiVersion}
                 variant="light"
-                onClick={() => setLusionMenuOpen(true)}
-              >
-                Menu ••
-              </LusionPillButton>
+              />
             </div>
           </div>
-          <nav className="lusion-dotrail" aria-label="Stages">
-            <button
-              type="button"
-              className={effectiveStage === 0 ? "is-active" : ""}
-              onClick={glideToHero}
-              aria-label="Stage 01 Studio"
-              aria-current={effectiveStage === 0}
-            >
-              01
-            </button>
-            <button
-              type="button"
-              className={effectiveStage === 1 ? "is-active" : ""}
-              onClick={glideToStudio}
-              aria-label="Stage 02 Create Listing"
-              aria-current={effectiveStage === 1}
-            >
-              02
-            </button>
-            <button
-              type="button"
-              className={effectiveStage === 2 ? "is-active" : ""}
-              onClick={glideToArchive}
-              aria-label="Stage 03 Archive"
-              aria-current={effectiveStage === 2}
-            >
-              03
-            </button>
-          </nav>
-          {lusionMenuOpen && (
-            <LusionMenu
-              onClose={() => setLusionMenuOpen(false)}
-              uiVersion={uiVersion}
-              onSetTheme={(next) => {
-                setLusionMenuOpen(false);
-                handleSetUiVersion(next);
-              }}
-              onNavigate={glideToSection}
-              portfolioValue={menuPortfolioValue}
-              draftsCount={history.length}
-              recent={history.slice(0, 3).map((item) => ({
-                id: item.id,
-                title: item.listing.productName || "Untitled product",
-                price: formatPrice(item.listing.suggestedPrice) || "No price",
-                image: item.imageSrcs[0],
-              }))}
-              onOpenRecent={(id) => {
-                const item = history.find((entry) => entry.id === id);
-                setLusionMenuOpen(false);
-                if (item) handleOpenSession(item);
-              }}
-            />
-          )}
         </>
       )}
       <div className="app-shell">
@@ -1320,6 +1196,8 @@ export default function App() {
           config={config}
           historyCount={history.length}
           uiVersion={uiVersion}
+          onSetUiVersion={handleSetUiVersion}
+          brightness={theme}
         />
 
         {mobileOpen && (
@@ -1370,30 +1248,11 @@ export default function App() {
             </div>
 
             <div className="topbar-actions">
-              <div
-                className="ui-version-toggle"
-                role="group"
-                aria-label="Interface version"
-              >
-                <button
-                  type="button"
-                  className={uiVersion === "frost" ? "is-active" : ""}
-                  aria-pressed={uiVersion === "frost"}
-                  title="Frost — icy design"
-                  onClick={() => handleSetUiVersion("frost")}
-                >
-                  Frost
-                </button>
-                <button
-                  type="button"
-                  className={uiVersion === "lusion" ? "is-active" : ""}
-                  aria-pressed={uiVersion === "lusion"}
-                  title="Lusion — sculptural design"
-                  onClick={() => handleSetUiVersion("lusion")}
-                >
-                  Lusion
-                </button>
-              </div>
+              <ThemeSwitcher
+                value={uiVersion}
+                onChange={handleSetUiVersion}
+                variant={theme === "dark" ? "dark" : "light"}
+              />
               <button
                 type="button"
                 className="icon-btn"
@@ -1504,7 +1363,7 @@ export default function App() {
 
           <footer className="page-footer">
             <span>
-              <Wordmark uiVersion={uiVersion} variant="inline" />
+              <PixlistLogo size={20} variant="auto" showWordmark />
             </span>
             <span>AI price estimates — verify before publishing</span>
           </footer>

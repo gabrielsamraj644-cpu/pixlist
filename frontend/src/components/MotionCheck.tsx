@@ -2,7 +2,7 @@ import { useState } from "react";
 import { AnimatePresence, motion, MotionConfig } from "framer-motion";
 import { EASE_OUT_EXPO, EASE_SPRING, MOTION } from "../motion";
 import { useCountUp } from "../useCountUp";
-import Wordmark from "./Wordmark";
+import { PixlistLogo } from "./PixlistLogo";
 
 /**
  * Hidden preview page (/motion-check): replays every app animation on
@@ -60,7 +60,7 @@ function GenHealth({ runKey }: { runKey: number }) {
 }
 
 export default function MotionCheck({
-  uiVersion = "frost",
+  uiVersion: _uiVersion = "frost",
 }: {
   uiVersion?: "frost" | "lusion";
 }) {
@@ -106,7 +106,7 @@ export default function MotionCheck({
         }}
       >
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 18 }}>
-          <Wordmark uiVersion={uiVersion} />
+          <PixlistLogo size={32} variant="auto" showWordmark />
           <a className="btn btn-secondary btn-sm" href="/">
             Back to app
           </a>
@@ -373,7 +373,7 @@ export default function MotionCheck({
           className={`route-transition${routeLeaving ? " is-leaving" : ""}`}
           aria-hidden="true"
         >
-          <Wordmark uiVersion={uiVersion} />
+          <PixlistLogo size={32} variant="auto" showWordmark />
           <div className="route-transition-bar">
             <span />
           </div>

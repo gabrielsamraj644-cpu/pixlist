@@ -2,262 +2,98 @@ import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { DRACOLoader } from "three/examples/jsm/loaders/DRACOLoader.js";
 
-function createRoundedRectShape(width: number, height: number, radius: number) {
-  const shape = new THREE.Shape();
-  const x = -width / 2;
-  const y = -height / 2;
-  shape.moveTo(x + radius, y);
-  shape.lineTo(x + width - radius, y);
-  shape.quadraticCurveTo(x + width, y, x + width, y + radius);
-  shape.lineTo(x + width, y + height - radius);
-  shape.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
-  shape.lineTo(x + radius, y + height);
-  shape.quadraticCurveTo(x, y + height, x, y + height - radius);
-  shape.lineTo(x, y + radius);
-  shape.quadraticCurveTo(x, y, x + radius, y);
-  return shape;
+interface ProductSlotConfig {
+  id: string;
+  file: string;
+  basePos: [number, number, number];
+  spreadX: number;
+  targetSize: number;
+  fallbackColor: "obsidian" | "cobalt" | "pearl";
+  phase: number;
 }
 
-function createExtrudedPlate(
-  width: number,
-  height: number,
-  depth: number,
-  radius: number,
-  bevel = 0.025
-) {
-  const shape = createRoundedRectShape(width, height, radius);
-  const geo = new THREE.ExtrudeGeometry(shape, {
-    depth,
-    bevelEnabled: true,
-    bevelThickness: bevel,
-    bevelSize: bevel,
-    bevelSegments: 6,
-    curveSegments: 24,
-  });
-  geo.center();
-  return geo;
-}
+const PRODUCT_SLOTS: ProductSlotConfig[] = [
+  {
+    id: "laptop",
+    file: "razer-blade",
+    basePos: [-2.25, 0.35, -0.15],
+    spreadX: -2.2,
+    targetSize: 2.35,
+    fallbackColor: "obsidian",
+    phase: 0.2,
+  },
+  {
+    id: "redmagic",
+    file: "redmagic-11-pro",
+    basePos: [2.05, 0.05, 0.35],
+    spreadX: 2.2,
+    targetSize: 1.9,
+    fallbackColor: "cobalt",
+    phase: 1.1,
+  },
+  {
+    id: "rog-phone",
+    file: "asus-rog-phone",
+    basePos: [-0.25, 1.95, -1.35],
+    spreadX: -0.9,
+    targetSize: 1.65,
+    fallbackColor: "pearl",
+    phase: 2.0,
+  },
+  {
+    id: "marshall",
+    file: "marshall-headphones",
+    basePos: [2.95, 1.55, -0.95],
+    spreadX: 1.2,
+    targetSize: 1.75,
+    fallbackColor: "obsidian",
+    phase: 2.9,
+  },
+  {
+    id: "bag",
+    file: "peak-design-bag",
+    basePos: [-2.85, -1.6, -0.55],
+    spreadX: -1.1,
+    targetSize: 1.85,
+    fallbackColor: "cobalt",
+    phase: 3.7,
+  },
+  {
+    id: "tws",
+    file: "nothing-ear-3",
+    basePos: [2.45, -1.55, -0.35],
+    spreadX: 1.25,
+    targetSize: 1.35,
+    fallbackColor: "pearl",
+    phase: 4.6,
+  },
+];
 
-interface StudioMaterials {
-  obsidian: THREE.MeshPhysicalMaterial;
-  cobalt: THREE.MeshPhysicalMaterial;
-  pearl: THREE.MeshPhysicalMaterial;
-  glass: THREE.MeshPhysicalMaterial;
-  chrome: THREE.MeshStandardMaterial;
-  leather: THREE.MeshPhysicalMaterial;
-}
-
-// 1. Flagship Smartphone (Obsidian chassis + Glass screen + Triple Camera Plateau)
-function createSmartphoneModel(mats: StudioMaterials): THREE.Group {
+function createFallbackCross(
+  material: THREE.Material,
+  scale = 1
+): THREE.Group {
   const group = new THREE.Group();
-
-  const body = new THREE.Mesh(
-    createExtrudedPlate(0.86, 1.72, 0.06, 0.14, 0.022),
-    mats.obsidian
-  );
-  group.add(body);
-
-  // Glossy front glass display
-  const screen = new THREE.Mesh(
-    createExtrudedPlate(0.78, 1.62, 0.01, 0.1, 0.004),
-    mats.glass
-  );
-  screen.position.z = 0.052;
-  group.add(screen);
-
-  // Subtle Electric Cobalt top pill / accent on front
-  const island = new THREE.Mesh(
-    createExtrudedPlate(0.22, 0.055, 0.008, 0.025, 0.002),
-    mats.cobalt
-  );
-  island.position.set(0, 0.68, 0.062);
-  group.add(island);
-
-  // Rear camera island
-  const camBump = new THREE.Mesh(
-    createExtrudedPlate(0.38, 0.4, 0.025, 0.08, 0.01),
-    mats.obsidian
-  );
-  camBump.position.set(-0.16, 0.52, -0.065);
-  group.add(camBump);
-
-  // 3 precision lenses with cobalt metallic rings
-  const lensOffsets = [
-    [-0.24, 0.61],
-    [-0.24, 0.43],
-    [-0.08, 0.52],
-  ];
-  const ringGeo = new THREE.CylinderGeometry(0.065, 0.065, 0.032, 32);
-  const opticGeo = new THREE.CylinderGeometry(0.048, 0.048, 0.036, 32);
-
-  lensOffsets.forEach(([lx, ly]) => {
-    const ring = new THREE.Mesh(ringGeo, mats.cobalt);
-    ring.rotation.x = Math.PI / 2;
-    ring.position.set(lx, ly, -0.09);
-    group.add(ring);
-
-    const optic = new THREE.Mesh(opticGeo, mats.glass);
-    optic.rotation.x = Math.PI / 2;
-    optic.position.set(lx, ly, -0.093);
-    group.add(optic);
-  });
-
+  const geo = new THREE.CapsuleGeometry(0.22 * scale, 0.92 * scale, 24, 48);
+  const y = new THREE.Mesh(geo, material);
+  const x = new THREE.Mesh(geo, material);
+  x.rotation.z = Math.PI / 2;
+  const z = new THREE.Mesh(geo, material);
+  z.rotation.x = Math.PI / 2;
+  group.add(y, x, z);
   return group;
 }
 
-// 2. Sleek Open Ultrabook Laptop (Satin Obsidian/Titanium + Angled Glass Display)
-function createLaptopModel(mats: StudioMaterials): THREE.Group {
-  const group = new THREE.Group();
-
-  // Base deck
-  const base = new THREE.Mesh(
-    createExtrudedPlate(1.95, 1.32, 0.035, 0.08, 0.014),
-    mats.obsidian
-  );
-  base.rotation.x = Math.PI / 2;
-  group.add(base);
-
-  // Recessed keyboard deck + trackpad
-  const kbWell = new THREE.Mesh(
-    createExtrudedPlate(1.62, 0.62, 0.01, 0.03, 0.003),
-    mats.glass
-  );
-  kbWell.rotation.x = Math.PI / 2;
-  kbWell.position.set(0, 0.032, -0.14);
-  group.add(kbWell);
-
-  const trackpad = new THREE.Mesh(
-    createExtrudedPlate(0.56, 0.36, 0.008, 0.025, 0.002),
-    mats.chrome
-  );
-  trackpad.rotation.x = Math.PI / 2;
-  trackpad.position.set(0, 0.031, 0.36);
-  group.add(trackpad);
-
-  // Hinged display lid angled open (~108 degrees)
-  const hinge = new THREE.Group();
-  hinge.position.set(0, 0.02, -0.64);
-  hinge.rotation.x = -0.32;
-
-  const lid = new THREE.Mesh(
-    createExtrudedPlate(1.95, 1.28, 0.022, 0.07, 0.01),
-    mats.obsidian
-  );
-  lid.position.set(0, 0.65, 0);
-  hinge.add(lid);
-
-  const display = new THREE.Mesh(
-    createExtrudedPlate(1.82, 1.15, 0.008, 0.03, 0.002),
-    mats.glass
-  );
-  display.position.set(0, 0.65, 0.022);
-  hinge.add(display);
-
-  // Minimalist Electric Cobalt emblem bar on rear of lid
-  const logoDot = new THREE.Mesh(
-    new THREE.SphereGeometry(0.085, 24, 24),
-    mats.cobalt
-  );
-  logoDot.scale.set(1, 1, 0.25);
-  logoDot.position.set(0, 0.66, -0.025);
-  hinge.add(logoDot);
-
-  group.add(hinge);
-  return group;
-}
-
-// 3. Structured Designer Leather Bag (Obsidian Leather + Twin Handles + Cobalt Clasp)
-function createBagModel(mats: StudioMaterials): THREE.Group {
-  const group = new THREE.Group();
-
-  // Tapered luxury bag silhouette
-  const bagShape = new THREE.Shape();
-  bagShape.moveTo(-0.62, -0.45);
-  bagShape.lineTo(0.62, -0.45);
-  bagShape.quadraticCurveTo(0.68, -0.45, 0.66, -0.36);
-  bagShape.lineTo(0.56, 0.42);
-  bagShape.quadraticCurveTo(0.54, 0.5, 0.44, 0.5);
-  bagShape.lineTo(-0.44, 0.5);
-  bagShape.quadraticCurveTo(-0.54, 0.5, -0.56, 0.42);
-  bagShape.lineTo(-0.66, -0.36);
-  bagShape.quadraticCurveTo(-0.68, -0.45, -0.62, -0.45);
-
-  const bodyGeo = new THREE.ExtrudeGeometry(bagShape, {
-    depth: 0.34,
-    bevelEnabled: true,
-    bevelThickness: 0.06,
-    bevelSize: 0.05,
-    bevelSegments: 8,
-    curveSegments: 24,
-  });
-  bodyGeo.center();
-
-  const body = new THREE.Mesh(bodyGeo, mats.leather);
-  group.add(body);
-
-  // Front flap accent
-  const flap = new THREE.Mesh(
-    createExtrudedPlate(0.94, 0.34, 0.04, 0.07, 0.015),
-    mats.obsidian
-  );
-  flap.position.set(0, 0.24, 0.22);
-  group.add(flap);
-
-  // Electric Cobalt designer clasp hardware
-  const clasp = new THREE.Mesh(
-    createExtrudedPlate(0.16, 0.22, 0.05, 0.04, 0.01),
-    mats.cobalt
-  );
-  clasp.position.set(0, 0.08, 0.26);
-  group.add(clasp);
-
-  // Twin curved top handles
-  const handleGeo = new THREE.TorusGeometry(0.24, 0.036, 20, 48, Math.PI);
-  const frontHandle = new THREE.Mesh(handleGeo, mats.obsidian);
-  frontHandle.position.set(0, 0.5, 0.12);
-  group.add(frontHandle);
-
-  const rearHandle = new THREE.Mesh(handleGeo, mats.obsidian);
-  rearHandle.position.set(0, 0.5, -0.12);
-  group.add(rearHandle);
-
-  return group;
-}
-
-// 4. Sculptural Over-Ear Studio Headphones (Pearl + Cobalt Earcups + Obsidian Cushions)
-function createHeadphonesModel(mats: StudioMaterials): THREE.Group {
-  const group = new THREE.Group();
-
-  // Curved headband
-  const band = new THREE.Mesh(
-    new THREE.TorusGeometry(0.68, 0.065, 24, 64, Math.PI * 1.06),
-    mats.pearl
-  );
-  band.rotation.z = -Math.PI * 0.03;
-  group.add(band);
-
-  const cupGeo = new THREE.CylinderGeometry(0.26, 0.24, 0.16, 36);
-  const cushionGeo = new THREE.TorusGeometry(0.21, 0.075, 20, 40);
-
-  [-1, 1].forEach((side) => {
-    const ear = new THREE.Group();
-    ear.position.set(side * 0.66, -0.06, 0);
-    ear.rotation.z = side * -0.14;
-
-    const shell = new THREE.Mesh(cupGeo, mats.cobalt);
-    shell.rotation.z = Math.PI / 2;
-    ear.add(shell);
-
-    const cushion = new THREE.Mesh(cushionGeo, mats.leather);
-    cushion.rotation.y = Math.PI / 2;
-    cushion.position.x = side * -0.09;
-    ear.add(cushion);
-
-    group.add(ear);
-  });
-
-  return group;
+async function assetExists(url: string): Promise<boolean> {
+  try {
+    const res = await fetch(url, { method: "HEAD" });
+    const ct = res.headers.get("content-type") || "";
+    return res.ok && !ct.includes("text/html");
+  } catch {
+    return false;
+  }
 }
 
 export function LusionSculptureCanvas() {
@@ -279,7 +115,7 @@ export function LusionSculptureCanvas() {
       0.1,
       60
     );
-    camera.position.set(0, 0, 8.6);
+    camera.position.set(0, 0, 8.8);
 
     const renderer = new THREE.WebGLRenderer({
       antialias: true,
@@ -297,7 +133,7 @@ export function LusionSculptureCanvas() {
     const envTarget = pmrem.fromScene(new RoomEnvironment(), 0.04);
     scene.environment = envTarget.texture;
 
-    const keyLight = new THREE.DirectionalLight(0xffffff, 1.9);
+    const keyLight = new THREE.DirectionalLight(0xffffff, 1.85);
     keyLight.position.set(-4, 6, 5);
     scene.add(keyLight);
 
@@ -305,118 +141,284 @@ export function LusionSculptureCanvas() {
     rimLight.position.set(5, -3, 3);
     scene.add(rimLight);
 
-    const cobaltFill = new THREE.PointLight(0x1a38fa, 2.0, 18);
-    cobaltFill.position.set(2.8, 0.6, 4.2);
+    const cobaltFill = new THREE.PointLight(0x1a38fa, 1.8, 18);
+    cobaltFill.position.set(2.5, 0.5, 4.2);
     scene.add(cobaltFill);
 
-    const mats: StudioMaterials = {
+    const fallbackMats = {
       obsidian: new THREE.MeshPhysicalMaterial({
-        color: 0x14151b,
-        roughness: 0.16,
-        metalness: 0.25,
-        clearcoat: 1.0,
-        clearcoatRoughness: 0.07,
-        envMapIntensity: 1.45,
-      }),
-      leather: new THREE.MeshPhysicalMaterial({
-        color: 0x111216,
-        roughness: 0.36,
-        metalness: 0.06,
-        clearcoat: 0.45,
-        clearcoatRoughness: 0.28,
-        envMapIntensity: 1.15,
-      }),
-      cobalt: new THREE.MeshPhysicalMaterial({
-        color: 0x1a38fa,
-        roughness: 0.15,
-        metalness: 0.14,
+        color: 0x121318,
+        roughness: 0.14,
+        metalness: 0.18,
         clearcoat: 1.0,
         clearcoatRoughness: 0.06,
         envMapIntensity: 1.45,
       }),
-      pearl: new THREE.MeshPhysicalMaterial({
-        color: 0xf4f5f8,
-        roughness: 0.2,
-        metalness: 0.05,
-        clearcoat: 0.8,
-        clearcoatRoughness: 0.12,
-        envMapIntensity: 1.15,
-      }),
-      glass: new THREE.MeshPhysicalMaterial({
-        color: 0x090b12,
-        roughness: 0.05,
+      cobalt: new THREE.MeshPhysicalMaterial({
+        color: 0x1a38fa,
+        roughness: 0.16,
         metalness: 0.1,
         clearcoat: 1.0,
-        clearcoatRoughness: 0.03,
-        envMapIntensity: 1.8,
+        clearcoatRoughness: 0.07,
+        envMapIntensity: 1.4,
       }),
-      chrome: new THREE.MeshStandardMaterial({
-        color: 0x2b2e38,
+      pearl: new THREE.MeshPhysicalMaterial({
+        color: 0xf4f5f8,
         roughness: 0.22,
-        metalness: 0.85,
+        metalness: 0.04,
+        clearcoat: 0.75,
+        clearcoatRoughness: 0.12,
+        envMapIntensity: 1.15,
       }),
     };
 
     const rootGroup = new THREE.Group();
     scene.add(rootGroup);
 
-    // Build floating studio product fleet
-    const phone = createSmartphoneModel(mats);
-    phone.position.set(1.95, 0.1, 0.35);
-    phone.scale.setScalar(1.08);
+    // --- LAYER A: Flowing Silk Studio Light-Field + Subtle Dot Matrix ---
+    const bgUniforms = {
+      uTime: { value: 0 },
+      uScroll: { value: 0 },
+      uMouse: { value: new THREE.Vector2(0, 0) },
+      uResolution: {
+        value: new THREE.Vector2(window.innerWidth, window.innerHeight),
+      },
+    };
 
-    const laptop = createLaptopModel(mats);
-    laptop.position.set(-2.15, 0.4, -0.25);
-    laptop.scale.setScalar(0.95);
+    const bgMat = new THREE.ShaderMaterial({
+      uniforms: bgUniforms,
+      depthWrite: false,
+      depthTest: false,
+      vertexShader: `
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          gl_Position = vec4(position.xy, 0.9999, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform float uTime;
+        uniform float uScroll;
+        uniform vec2 uMouse;
+        uniform vec2 uResolution;
+        varying vec2 vUv;
 
-    const bag = createBagModel(mats);
-    bag.position.set(-2.65, -1.55, -0.45);
-    bag.scale.setScalar(0.95);
+        float hash(vec2 p) {
+          return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+        }
 
-    const headphones = createHeadphonesModel(mats);
-    headphones.position.set(2.85, 1.55, -1.05);
-    headphones.scale.setScalar(0.9);
+        float noise(vec2 p) {
+          vec2 i = floor(p);
+          vec2 f = fract(p);
+          vec2 u = f * f * (3.0 - 2.0 * f);
+          return mix(
+            mix(hash(i + vec2(0.0, 0.0)), hash(i + vec2(1.0, 0.0)), u.x),
+            mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x),
+            u.y
+          );
+        }
 
-    // Optional Jacket/Accessory slot (auto-loads `/models/jacket.glb` if placed in `public/models/`)
-    const jacketSlot = new THREE.Group();
-    jacketSlot.position.set(0.1, 1.85, -1.45);
-    const fallbackMiniPhone = createSmartphoneModel(mats);
-    fallbackMiniPhone.scale.setScalar(0.68);
-    jacketSlot.add(fallbackMiniPhone);
+        void main() {
+          vec2 uv = vUv;
+          float aspect = uResolution.x / max(uResolution.y, 1.0);
+          vec2 p = (uv - 0.5) * vec2(aspect, 1.0);
 
-    rootGroup.add(phone, laptop, bag, headphones, jacketSlot);
+          // Gentle cursor & scroll domain warp
+          vec2 m = uMouse * vec2(aspect * 0.25, 0.25);
+          float t = uTime * 0.16;
 
-    // Silently check for user-supplied `public/models/jacket.glb` (for realistic black leather jacket mesh)
+          vec2 q = p * 1.45 + vec2(0.0, uScroll * 0.55);
+          float n1 = noise(q + vec2(t, -t * 0.7));
+          float n2 = noise(q * 1.8 - vec2(n1 * 1.2, t * 0.5) - m * 0.8);
+          float silk = smoothstep(0.18, 0.85, n2);
+
+          // Sweeping diagonal light ribbon
+          float wave = sin(p.x * 2.2 - p.y * 1.6 + n1 * 2.6 + t * 1.5 - uScroll * 2.2);
+          float ribbon = smoothstep(-0.3, 0.95, wave);
+
+          // Flagship alabaster -> porcelain -> icy cobalt studio palette
+          vec3 alabaster = vec3(0.914, 0.922, 0.949); // #E9EBF2
+          vec3 porcelain = vec3(0.976, 0.980, 0.992); // #F9FAFD
+          vec3 mistBlue  = vec3(0.835, 0.867, 0.969); // #D5DDF7
+          vec3 cobalt    = vec3(0.102, 0.220, 0.980); // #1A38FA
+
+          vec3 col = mix(alabaster, porcelain, silk * 0.85);
+          col = mix(col, mistBlue, ribbon * 0.42);
+
+          // Soft atmospheric Electric Cobalt aura + subtle mouse light halo
+          float aura1 = exp(-length(p - vec2(0.42 + sin(t) * 0.18, 0.18 - uScroll * 0.35)) * 1.85);
+          float aura2 = exp(-length(p - vec2(-0.52, -0.28 + cos(t * 0.8) * 0.14)) * 1.9);
+          float mouseGlow = exp(-length(p - m * 1.8) * 2.6);
+
+          col = mix(col, cobalt, clamp(aura1 * 0.12 + aura2 * 0.08 + mouseGlow * 0.075, 0.0, 0.22));
+
+          // Whisper-thin architectural studio dot-grid (fades softly toward edges)
+          vec2 gridCoord = fract(p * 14.0 + vec2(0.0, uScroll * 3.5)) - 0.5;
+          float dotMask = 1.0 - smoothstep(0.025, 0.055, length(gridCoord));
+          float radialFade = 1.0 - smoothstep(0.2, 1.15, length(p));
+          col = mix(col, vec3(0.07, 0.08, 0.12), dotMask * 0.075 * radialFade);
+
+          // Ultra-subtle film grain to eliminate gradient banding
+          float grain = (hash(uv * uResolution + fract(uTime)) - 0.5) * 0.012;
+          col += grain;
+
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `,
+    });
+
+    const bgQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), bgMat);
+    bgQuad.frustumCulled = false;
+    bgQuad.renderOrder = -100;
+    scene.add(bgQuad);
+
+    // --- LAYER B: Architectural 3D Studio Orbital Rings ---
+    const ringsGroup = new THREE.Group();
+    ringsGroup.position.set(0, 0, -3.8);
+
+    const outerRingGeo = new THREE.TorusGeometry(4.35, 0.014, 16, 128);
+    const outerRingMat = new THREE.MeshBasicMaterial({
+      color: 0x1a38fa,
+      transparent: true,
+      opacity: 0.18,
+    });
+    const outerRing = new THREE.Mesh(outerRingGeo, outerRingMat);
+    outerRing.rotation.set(1.15, 0.35, 0);
+
+    const innerRingGeo = new THREE.TorusGeometry(3.15, 0.011, 16, 128);
+    const innerRingMat = new THREE.MeshBasicMaterial({
+      color: 0x111114,
+      transparent: true,
+      opacity: 0.11,
+    });
+    const innerRing = new THREE.Mesh(innerRingGeo, innerRingMat);
+    innerRing.rotation.set(-0.85, 0.55, 0.4);
+
+    ringsGroup.add(outerRing, innerRing);
+    scene.add(ringsGroup);
+
+    // --- LAYER C: Soft Depth-Parallax Studio Particles ---
+    const dotCanvas = document.createElement("canvas");
+    dotCanvas.width = 64;
+    dotCanvas.height = 64;
+    const dctx = dotCanvas.getContext("2d");
+    if (dctx) {
+      const grad = dctx.createRadialGradient(32, 32, 2, 32, 32, 30);
+      grad.addColorStop(0, "rgba(255,255,255,1)");
+      grad.addColorStop(0.45, "rgba(255,255,255,0.55)");
+      grad.addColorStop(1, "rgba(255,255,255,0)");
+      dctx.fillStyle = grad;
+      dctx.fillRect(0, 0, 64, 64);
+    }
+    const particleTex = new THREE.CanvasTexture(dotCanvas);
+
+    const particleCount = 85;
+    const positions = new Float32Array(particleCount * 3);
+    const colors = new Float32Array(particleCount * 3);
+    const cCobalt = new THREE.Color(0x1a38fa);
+    const cSlate = new THREE.Color(0x64748b);
+
+    for (let i = 0; i < particleCount; i++) {
+      positions[i * 3] = (Math.random() - 0.5) * 16;
+      positions[i * 3 + 1] = (Math.random() - 0.5) * 11;
+      positions[i * 3 + 2] = -6.5 + Math.random() * 7.5;
+      const c = i % 3 === 0 ? cCobalt : cSlate;
+      colors[i * 3] = c.r;
+      colors[i * 3 + 1] = c.g;
+      colors[i * 3 + 2] = c.b;
+    }
+
+    const particlesGeo = new THREE.BufferGeometry();
+    particlesGeo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+    particlesGeo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+
+    const particlesMat = new THREE.PointsMaterial({
+      size: 0.14,
+      map: particleTex,
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.42,
+      depthWrite: false,
+    });
+
+    const particles = new THREE.Points(particlesGeo, particlesMat);
+    scene.add(particles);
+
+    const dracoLoader = new DRACOLoader();
+    dracoLoader.setDecoderPath(
+      "https://www.gstatic.com/draco/versioned/decoders/1.5.7/"
+    );
+
+    const gltfLoader = new GLTFLoader();
+    gltfLoader.setDRACOLoader(dracoLoader);
+
+    interface RuntimeSlot {
+      config: ProductSlotConfig;
+      group: THREE.Group;
+    }
+
+    const slots: RuntimeSlot[] = PRODUCT_SLOTS.map((config) => {
+      const group = new THREE.Group();
+      group.position.set(...config.basePos);
+      const fallback = createFallbackCross(
+        fallbackMats[config.fallbackColor],
+        config.targetSize * 0.45
+      );
+      group.add(fallback);
+      rootGroup.add(group);
+      return { config, group };
+    });
+
     let cancelled = false;
-    fetch("/models/jacket.glb", { method: "HEAD" })
-      .then((res) => {
-        const contentType = res.headers.get("content-type") || "";
-        if (!res.ok || contentType.includes("text/html") || cancelled) return;
-        const loader = new GLTFLoader();
-        loader.load("/models/jacket.glb", (gltf) => {
+
+    slots.forEach(async (slot) => {
+      const glbUrl = `/models/${slot.config.file}.glb`;
+      if (!(await assetExists(glbUrl)) || cancelled) return;
+
+      gltfLoader.load(
+        glbUrl,
+        (gltf) => {
           if (cancelled) return;
           const model = gltf.scene;
+
+          // Center and normalize model size around its true visual pivot
           const box = new THREE.Box3().setFromObject(model);
           const size = new THREE.Vector3();
           const center = new THREE.Vector3();
           box.getSize(size);
           box.getCenter(center);
+
           const maxDim = Math.max(size.x, size.y, size.z) || 1;
-          model.scale.setScalar(1.85 / maxDim);
-          model.position.sub(center.multiplyScalar(1.85 / maxDim));
-          model.traverse((child) => {
-            if ((child as THREE.Mesh).isMesh) {
-              (child as THREE.Mesh).material = mats.leather;
+          const s = slot.config.targetSize / maxDim;
+          model.scale.setScalar(s);
+          model.position.set(-center.x * s, -center.y * s, -center.z * s);
+
+          model.traverse((obj) => {
+            const mesh = obj as THREE.Mesh;
+            if (mesh.isMesh && mesh.material) {
+              const mats = Array.isArray(mesh.material)
+                ? mesh.material
+                : [mesh.material];
+              mats.forEach((m) => {
+                if ("envMapIntensity" in m) {
+                  (m as THREE.MeshStandardMaterial).envMapIntensity = 1.25;
+                }
+              });
             }
           });
-          jacketSlot.clear();
-          jacketSlot.position.set(2.55, -1.35, -0.35);
-          jacketSlot.add(model);
-        });
-      })
-      .catch(() => {
-        // Keep clean procedural studio cluster if no custom .glb is present
-      });
+
+          const pivot = new THREE.Group();
+          pivot.add(model);
+
+          slot.group.clear();
+          slot.group.add(pivot);
+        },
+        undefined,
+        (err) => {
+          console.warn(`Failed to load ${glbUrl}:`, err);
+        }
+      );
+    });
 
     const mouse = { tx: 0, ty: 0, cx: 0, cy: 0 };
     let smoothScroll = 0;
@@ -431,6 +433,7 @@ export function LusionSculptureCanvas() {
       camera.updateProjectionMatrix();
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
       renderer.setSize(window.innerWidth, window.innerHeight);
+      bgUniforms.uResolution.value.set(window.innerWidth, window.innerHeight);
     };
 
     window.addEventListener("mousemove", onMouseMove, { passive: true });
@@ -456,48 +459,37 @@ export function LusionSculptureCanvas() {
       camera.position.y = mouse.cy * 0.35;
       camera.lookAt(0, 0, 0);
 
-      // Part products gracefully outward in Stage 02 so forms remain clean & readable
       const studioSpread = Math.sin(smoothScroll * Math.PI);
 
-      // Phone (right hero)
-      phone.position.x = 1.95 + studioSpread * 2.1;
-      phone.position.y = 0.05 + Math.cos(t * 0.7) * 0.15 - smoothScroll * 0.45;
-      phone.rotation.set(
-        0.18 + Math.sin(t * 0.5) * 0.12,
-        -0.55 + t * 0.28 + smoothScroll * 2.2,
-        -0.14
-      );
+      bgUniforms.uTime.value = t;
+      bgUniforms.uScroll.value = smoothScroll;
+      bgUniforms.uMouse.value.set(mouse.cx, mouse.cy);
 
-      // Laptop (left hero)
-      laptop.position.x = -2.15 - studioSpread * 2.2;
-      laptop.position.y = 0.35 + Math.sin(t * 0.75) * 0.14 + smoothScroll * 0.35;
-      laptop.rotation.set(
-        0.24 + Math.cos(t * 0.45) * 0.08,
-        0.52 - t * 0.2 + smoothScroll * 1.6,
-        0.12
-      );
+      // Gentle orbital drift & expansion in Stage 02
+      const ringScale = 1 + studioSpread * 0.28;
+      ringsGroup.scale.setScalar(ringScale);
+      outerRing.rotation.z = t * 0.08 + smoothScroll * 1.2;
+      outerRing.rotation.x = 1.15 + mouse.cy * 0.12;
+      innerRing.rotation.z = -t * 0.11 - smoothScroll * 1.4;
+      innerRing.rotation.y = 0.55 + mouse.cx * 0.18;
 
-      // Structured Bag (bottom left)
-      bag.position.x = -2.65 - studioSpread * 1.1;
-      bag.position.y = -1.55 + Math.cos(t * 0.8 + 0.9) * 0.14;
-      bag.rotation.set(
-        0.12,
-        0.4 + Math.sin(t * 0.4) * 0.35 + smoothScroll * 1.5,
-        -0.08
-      );
+      // Slow depth-parallax particle drift
+      particles.rotation.y = t * 0.025 + mouse.cx * 0.06;
+      particles.position.y = -smoothScroll * 1.4 + Math.sin(t * 0.3) * 0.12;
 
-      // Headphones (top right)
-      headphones.position.x = 2.85 + studioSpread * 1.15;
-      headphones.position.y = 1.55 + Math.sin(t * 0.85 + 1.4) * 0.13;
-      headphones.rotation.set(
-        0.2,
-        -0.45 + t * 0.25,
-        0.18 + Math.cos(t * 0.5) * 0.08
-      );
+      slots.forEach(({ config, group }) => {
+        const [bx, by, bz] = config.basePos;
+        group.position.x = bx + studioSpread * config.spreadX;
+        group.position.y =
+          by + Math.sin(t * 0.75 + config.phase) * 0.14 - smoothScroll * 0.35;
+        group.position.z = bz;
 
-      // Jacket / Rear slot
-      jacketSlot.position.y = 1.85 + Math.sin(t * 0.6 + 2.0) * 0.12 - smoothScroll * 0.85;
-      jacketSlot.rotation.set(0.15, t * 0.24 + smoothScroll * 1.4, -0.1);
+        group.rotation.set(
+          0.16 + Math.sin(t * 0.35 + config.phase) * 0.22 + smoothScroll * 1.2,
+          t * 0.32 + config.phase + smoothScroll * 1.8,
+          Math.sin(t * 0.28 + config.phase) * 0.14
+        );
+      });
 
       renderer.render(scene, camera);
       if (!reduced) rafId = requestAnimationFrame(animate);
@@ -515,12 +507,27 @@ export function LusionSculptureCanvas() {
       cancelAnimationFrame(rafId);
       window.removeEventListener("mousemove", onMouseMove);
       window.removeEventListener("resize", onResize);
+      dracoLoader.dispose();
       rootGroup.traverse((obj) => {
-        if ((obj as THREE.Mesh).isMesh) {
-          (obj as THREE.Mesh).geometry?.dispose();
+        const mesh = obj as THREE.Mesh;
+        if (mesh.isMesh) {
+          mesh.geometry?.dispose();
+          const mats = Array.isArray(mesh.material)
+            ? mesh.material
+            : [mesh.material];
+          mats.forEach((m) => m?.dispose());
         }
       });
-      Object.values(mats).forEach((m) => m.dispose());
+      Object.values(fallbackMats).forEach((m) => m.dispose());
+      bgQuad.geometry.dispose();
+      bgMat.dispose();
+      outerRingGeo.dispose();
+      outerRingMat.dispose();
+      innerRingGeo.dispose();
+      innerRingMat.dispose();
+      particlesGeo.dispose();
+      particlesMat.dispose();
+      particleTex.dispose();
       envTarget.dispose();
       pmrem.dispose();
       renderer.dispose();

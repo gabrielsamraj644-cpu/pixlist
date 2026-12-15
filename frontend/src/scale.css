@@ -101,47 +101,6 @@ html[data-ui="frost"] .page-content {
   padding-top: 20px;
 }
 
-/* Frost/Ledger switcher (top bar) */
-.ui-version-toggle {
-  display: inline-flex;
-  border: 1.5px solid var(--ink);
-  border-radius: 6px;
-  overflow: hidden;
-  background: var(--surface);
-}
-
-.ui-version-toggle button {
-  font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: var(--fs-xs);
-  font-weight: 800;
-  letter-spacing: 0.02em;
-  padding: 7px 11px;
-  color: var(--ink-3);
-  background: transparent;
-  border: none;
-  cursor: pointer;
-  line-height: 1.2;
-}
-
-.ui-version-toggle button.is-active {
-  background: var(--accent-strong, #a82e14);
-  color: #ffffff;
-}
-
-html[data-ui="frost"] .ui-version-toggle {
-  background: rgba(255, 255, 255, 0.08);
-  border-color: rgba(255, 255, 255, 0.35);
-}
-
-html[data-ui="frost"] .ui-version-toggle button {
-  color: rgba(255, 255, 255, 0.75);
-}
-
-html[data-ui="frost"] .ui-version-toggle button.is-active {
-  background: #2f6bff;
-  color: #ffffff;
-}
-
 /* History: fixed 4:3 thumbs (capped), 4/3/2 columns, everything visible -- */
 html[data-ui] .history-grid {
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -191,110 +150,14 @@ html[data-ui] .history-card-actions {
   }
 }
 
-/* Theme-switch branded loader (600-900ms, fade only, reduced-motion safe) - */
-.theme-loader {
-  position: fixed;
-  inset: 0;
-  z-index: 300;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  opacity: 0;
-  animation: theme-loader-in 0.3s var(--ease-out-expo) forwards;
-  transition: opacity 0.3s var(--ease-out-expo);
-  will-change: opacity;
-}
-
-.theme-loader .wordmark {
-  animation: theme-loader-rise 0.45s var(--ease-out-expo) backwards;
-}
-
-@keyframes theme-loader-rise {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-.theme-loader.is-leaving {
-  opacity: 0 !important;
-}
-
-.theme-loader--frost {
-  background: linear-gradient(160deg, #0a1e3c 0%, #123a66 70%, #2f6bff 130%);
-  color: #ffffff;
-}
-
-.theme-loader--ledger {
-  background: var(--bg);
-  color: var(--ink);
-}
-
-.theme-loader-icon {
-  border-radius: 14px;
-}
-
-/* wordmark: see Wordmark component */
-
-.theme-loader-bar {
-  width: 180px;
-  height: 3px;
-  margin-top: 14px;
-  border-radius: 999px;
-  background: currentColor;
-  opacity: 0.9;
-  overflow: hidden;
-}
-
-.theme-loader-bar span {
-  display: block;
-  height: 100%;
-  width: 100%;
-  background: currentColor;
-  transform: scaleX(0);
-  transform-origin: left center;
-  animation: theme-loader-progress 0.75s var(--ease-out-expo) forwards;
-}
-
-@keyframes theme-loader-in {
-  to {
-    opacity: 1;
-  }
-}
-
-@keyframes theme-loader-progress {
-  to {
-    transform: scaleX(1);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .theme-loader {
-    animation: none;
-    opacity: 1;
-    transition: opacity 0.2s ease;
-  }
-
-  .theme-loader-bar span {
-    animation: none;
-    transform: scaleX(1);
-  }
-}
-
 /* ===========================================================================
    MOTION TUNING (single place to adjust timings)
    Easings:   --ease-out-expo  entrances/bars (cubic-bezier(0.22,1,0.36,1))
               --ease-spring    hover/press     (cubic-bezier(0.3,1.25,0.4,1))
    Durations: entrances 450ms, staggers 60ms steps, hovers/press 200-250ms,
-              route transition 500ms, theme loader 850ms (450ms reduced),
-              splash 600+300ms, hero ambient loop 6s (only infinite motion,
-              Overview only). Everything else is one-shot <600ms.
+              route transition 500ms, viewfinder loader 2850ms (1900 reduced),
+              hero ambient loop 6s (only infinite motion, Overview only).
+              Everything else is one-shot <600ms.
    Animated properties: opacity/transform/background-color/border-color/
    color only (plus the health-bar scaleX). No blur/box-shadow/width anim.
    =========================================================================== */
@@ -302,89 +165,6 @@ html[data-ui] .history-card-actions {
 :root {
   --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-spring: cubic-bezier(0.3, 1.25, 0.4, 1);
-}
-
-/* Shared Wordmark (sidebar / splash / loader / hero label) ---------------- */
-.wordmark {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  line-height: 1.1;
-  min-width: 0;
-}
-
-.wordmark-icon {
-  width: 36px;
-  height: 36px;
-  flex: none;
-}
-
-.wordmark--lg .wordmark-icon {
-  width: 64px;
-  height: 64px;
-}
-
-.wordmark-copy {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  min-width: 0;
-}
-
-.wordmark-name {
-  font-weight: 700;
-  font-size: 24px;
-  line-height: 1.1;
-  color: var(--ink);
-  white-space: nowrap;
-}
-
-.wordmark--lg .wordmark-name {
-  font-size: 34px;
-}
-
-.wordmark--inline .wordmark-name {
-  font-size: 20px;
-}
-
-html[data-ui="frost"] .wordmark-name {
-  font-family: var(--font-brand, "Pacifico", cursive);
-  font-weight: 400;
-  letter-spacing: 0;
-  color: #ffffff;
-}
-
-html[data-ui="frost"][data-theme="light"] .wordmark-name {
-  color: var(--ink);
-}
-
-html[data-ui="lusion"] .wordmark-name {
-  font-family: "Plus Jakarta Sans", Inter, "Segoe UI", sans-serif;
-  letter-spacing: -0.02em;
-}
-
-.wordmark-sub {
-  font-size: 13px;
-  line-height: 1.25;
-  color: var(--ink-3);
-  white-space: nowrap;
-}
-
-html[data-ui="frost"] .wordmark-sub {
-  font-family: "Inter", "Segoe UI", system-ui, sans-serif;
-  font-weight: 500;
-  color: rgba(255, 255, 255, 0.72);
-}
-
-html[data-ui="frost"][data-theme="light"] .wordmark-sub {
-  color: var(--ink-3);
-}
-
-html[data-ui="lusion"] .wordmark-sub {
-  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.16em;
 }
 
 /* GPU-friendly transitions (no box-shadow/filter/width animation) --------- */
@@ -851,79 +631,461 @@ html[data-ui="lusion"] .app-body {
   gap: 10px;
 }
 
-.lusion-dotrail {
-  position: fixed;
-  right: 18px;
-  top: 50%;
-  transform: translateY(-50%);
-  z-index: 60;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.lusion-dotrail button {
-  width: 34px;
-  height: 34px;
-  border-radius: 999px;
-  border: 1px solid rgba(17, 17, 20, 0.15);
-  background: rgba(255, 255, 255, 0.75);
-  backdrop-filter: blur(8px);
-  font-size: 11px;
-  font-weight: 700;
-  color: #111114;
-  cursor: pointer;
-}
-
-.lusion-dotrail button.is-active {
-  background: #111114;
-  color: #ffffff;
-  border-color: #111114;
-}
-
-.lusion-menu {
-  position: fixed;
-  inset: 0;
-  z-index: 120;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 22px;
-  background: linear-gradient(160deg, #eceef2, #dfe6ff);
-}
-
-.lusion-menu-close {
-  position: absolute;
-  top: 22px;
-  right: 28px;
-  width: 44px;
-  height: 44px;
-  border-radius: 999px;
-  border: 1px solid rgba(17, 17, 20, 0.15);
-  background: rgba(255, 255, 255, 0.85);
-  font-size: 22px;
-  color: #111114;
-  cursor: pointer;
-}
-
-.lusion-menu-link {
-  background: none;
-  border: none;
-  font-size: 30px;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-  color: #111114;
-  cursor: pointer;
-  padding: 6px 12px;
-}
-
-.lusion-menu-link:hover {
-  color: #1a38fa;
-}
-
 @media (max-width: 640px) {
   .lusion-header {
     padding: 18px 20px;
   }
+}
+
+/* ===========================================================================
+   IDENTITY PASS — Viewfinder logo, kinetic theme capsule,
+   Lusion shutter preloader. Unlayered on purpose: these rules must beat the
+   Tailwind layers and the `button { color: inherit }` base in index.css.
+   =========================================================================== */
+
+/* 1 · Unified Pixlist mark ------------------------------------------------ */
+.pixlist-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  user-select: none;
+  min-width: 0;
+}
+
+.pixlist-logo-mark {
+  flex: none;
+  display: block;
+  overflow: visible;
+}
+
+.pixlist-logo-word {
+  font-family: "Plus Jakarta Sans", Inter, "Segoe UI", sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  line-height: 1;
+  color: inherit;
+}
+
+html[data-ui="frost"] .pixlist-logo-word {
+  letter-spacing: 0.18em;
+}
+
+/* 2 · Kinetic theme capsule ---------------------------------------------- */
+.theme-switcher {
+  position: relative;
+  display: inline-grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  padding: 4px;
+  border-radius: 999px;
+  isolation: isolate;
+}
+
+.theme-switcher-thumb {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 4px;
+  width: calc(50% - 4px);
+  border-radius: 999px;
+  transform: translateX(0);
+  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.3s ease, box-shadow 0.3s ease;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.theme-switcher-thumb.is-frost {
+  transform: translateX(100%);
+}
+
+.theme-switcher--light {
+  background: rgba(17, 17, 20, 0.06);
+  border: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+.theme-switcher--light .theme-switcher-thumb {
+  background: #111114;
+  box-shadow: 0 4px 14px rgba(17, 17, 20, 0.2);
+}
+
+.theme-switcher--dark {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.theme-switcher--dark .theme-switcher-thumb {
+  background: #1a38fa;
+  box-shadow: 0 4px 16px rgba(26, 56, 250, 0.4);
+}
+
+.theme-switcher-option {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border: none;
+  background: none;
+  border-radius: 999px;
+  font-family: "Plus Jakarta Sans", Inter, "Segoe UI", sans-serif;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  line-height: 1.1;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 0.25s ease;
+}
+
+.theme-switcher--light .theme-switcher-option {
+  color: #52525b;
+}
+
+.theme-switcher--light .theme-switcher-option:hover {
+  color: #111114;
+}
+
+.theme-switcher--light .theme-switcher-option.is-active {
+  color: #ffffff;
+}
+
+.theme-switcher--dark .theme-switcher-option {
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.theme-switcher--dark .theme-switcher-option:hover {
+  color: #ffffff;
+}
+
+.theme-switcher--dark .theme-switcher-option.is-active {
+  color: #ffffff;
+}
+
+.theme-switcher-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 999px;
+  background: currentColor;
+  flex: none;
+  transition: background-color 0.25s ease;
+}
+
+.theme-switcher--dark .theme-switcher-option.is-active .theme-switcher-dot {
+  background: #ffffff;
+}
+
+.theme-switcher-grid {
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border: 1px solid currentColor;
+  border-radius: 1px;
+  background-image: linear-gradient(currentColor, currentColor),
+    linear-gradient(currentColor, currentColor);
+  background-size: 1px 100%, 100% 1px;
+  background-position: center, center;
+  background-repeat: no-repeat;
+}
+
+
+/* 4 · Alabaster viewfinder lock-on loader + curved curtain ---------------- */
+.studio-loader {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #eff1f6;
+  color: #111114;
+  transform: translateY(0);
+  transition: transform 0.75s cubic-bezier(0.76, 0, 0.24, 1);
+  will-change: transform;
+}
+
+.studio-loader.is-leaving {
+  transform: translateY(-115%);
+}
+
+.studio-loader-skirt {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  width: 100%;
+  height: 44px;
+  display: block;
+  pointer-events: none;
+}
+
+.studio-loader-crosshair {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.studio-loader-crosshair::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 1px;
+  background: rgba(17, 17, 20, 0.08);
+}
+
+.studio-loader-crosshair::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 1px;
+  background: rgba(17, 17, 20, 0.08);
+}
+
+.studio-loader-center {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0 24px;
+  text-align: center;
+}
+
+.studio-loader-frame {
+  position: relative;
+  width: 224px;
+  height: 160px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.studio-loader-bracket {
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  border: 0 solid #111114;
+  transition:
+    top 1s cubic-bezier(0.22, 1, 0.36, 1),
+    left 1s cubic-bezier(0.22, 1, 0.36, 1),
+    right 1s cubic-bezier(0.22, 1, 0.36, 1),
+    bottom 1s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.studio-loader-bracket--tl {
+  top: 0;
+  left: 0;
+  border-top-width: 2px;
+  border-left-width: 2px;
+}
+
+.studio-loader-bracket--tr {
+  top: 0;
+  right: 0;
+  border-top-width: 2px;
+  border-right-width: 2px;
+}
+
+.studio-loader-bracket--bl {
+  bottom: 0;
+  left: 0;
+  border-bottom-width: 2px;
+  border-left-width: 2px;
+}
+
+.studio-loader-bracket--br {
+  bottom: 0;
+  right: 0;
+  border-bottom-width: 2px;
+  border-right-width: 2px;
+}
+
+/* Locked aperture: 96x96 box centred in the 224x160 frame */
+.studio-loader-frame.is-locked .studio-loader-bracket--tl {
+  top: 32px;
+  left: 64px;
+}
+
+.studio-loader-frame.is-locked .studio-loader-bracket--tr {
+  top: 32px;
+  right: 64px;
+}
+
+.studio-loader-frame.is-locked .studio-loader-bracket--bl {
+  bottom: 32px;
+  left: 64px;
+}
+
+.studio-loader-frame.is-locked .studio-loader-bracket--br {
+  bottom: 32px;
+  right: 64px;
+}
+
+.studio-loader-focus {
+  position: absolute;
+  bottom: 32px;
+  right: 64px;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: #1a38fa;
+  opacity: 0;
+  transform: translate(50%, 50%);
+}
+
+.studio-loader-frame.is-locked .studio-loader-focus {
+  animation: studio-focus-blink 1s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes studio-focus-blink {
+  0% {
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  40% {
+    opacity: 0.1;
+  }
+  60% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+.studio-loader-wordmark {
+  margin-top: 20px;
+  font-family: "Plus Jakarta Sans", Inter, "Segoe UI", sans-serif;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.34em;
+  text-indent: 0.34em;
+  text-transform: uppercase;
+  line-height: 1;
+  color: #111114;
+}
+
+.studio-loader-mode {
+  margin-top: 8px;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.26em;
+  text-indent: 0.26em;
+  text-transform: uppercase;
+  line-height: 1.4;
+  color: rgba(17, 17, 20, 0.5);
+}
+
+.studio-loader-tagleft {
+  position: absolute;
+  left: 28px;
+  bottom: 26px;
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: rgba(17, 17, 20, 0.45);
+}
+
+.studio-loader-countwrap {
+  position: absolute;
+  right: 28px;
+  bottom: 26px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.studio-loader-counter {
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.18em;
+  line-height: 1;
+  color: rgba(17, 17, 20, 0.45);
+  font-variant-numeric: tabular-nums;
+}
+
+.studio-loader-track {
+  display: block;
+  width: 28px;
+  height: 2px;
+  background: rgba(17, 17, 20, 0.12);
+  overflow: hidden;
+}
+
+.studio-loader-fill {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: #1a38fa;
+  transform: scaleX(0);
+  transform-origin: left center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .studio-loader {
+    transition: opacity 0.4s ease;
+  }
+
+  .studio-loader.is-leaving {
+    transform: none;
+    opacity: 0;
+  }
+
+  .theme-switcher-thumb {
+    transition: none;
+  }
+
+  .studio-loader-bracket {
+    transition: none;
+  }
+
+  .studio-loader-frame.is-locked .studio-loader-focus {
+    animation: none;
+    opacity: 1;
+  }
+}
+
+/* Frost sidebar identity: mark follows sidebar brightness; interface footer */
+html[data-ui="frost"] .sidebar .pixlist-logo {
+  color: #ffffff;
+}
+
+html[data-ui="frost"][data-theme="light"] .sidebar .pixlist-logo {
+  color: #111114;
+}
+
+.sidebar .brand-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.sidebar-interface {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sidebar-interface-label {
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 10px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+
+.sidebar-interface-switcher {
+  width: 100%;
 }

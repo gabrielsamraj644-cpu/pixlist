@@ -30,6 +30,14 @@ function setStatus(text) {
   statusEl.textContent = text;
 }
 
+// Header connection pill (presentation only): READY when a draft is synced.
+function setConn(ready) {
+  var pill = document.getElementById("connPill");
+  var text = document.getElementById("connText");
+  if (pill) pill.classList.toggle("is-ready", ready);
+  if (text) text.textContent = ready ? "READY" : "IDLE";
+}
+
 async function refresh() {
   try {
     var result = await chrome.storage.local.get("pixlistDraft");
@@ -37,6 +45,7 @@ async function refresh() {
     if (!draft || !draft.listing) {
       draftInfo.textContent =
         "No draft captured yet — in Pixlist, generate a listing and click “Send to autofill”.";
+      setConn(false);
       return;
     }
     document.documentElement.dataset.ui = draft.uiVersion === "frost" ? "frost" : "lusion";
@@ -47,8 +56,28 @@ async function refresh() {
     draftInfo.querySelectorAll("span")[0].textContent = displayPrice(L.suggestedPrice);
     draftInfo.querySelectorAll("span")[1].textContent =
       String((draft.photos || []).length) + " photo(s) attached";
+    // Presentation extras (appended after the price/photos spans above so
+    // their indices never shift): platform tag, thumbnail, category pill.
+    var tag = document.getElementById("platformTag");
+    if (tag) tag.textContent = draft.platform === "facebook" ? "FB" : "OLX";
+    var thumbSrc = draft.photos && draft.photos[0];
+    if (typeof thumbSrc === "string" && /^(data:|https?:)/.test(thumbSrc)) {
+      var img = document.createElement("img");
+      img.className = "draft-thumb";
+      img.alt = "";
+      img.src = thumbSrc;
+      draftInfo.insertBefore(img, draftInfo.firstChild);
+    }
+    if (L.category) {
+      var pill = document.createElement("span");
+      pill.className = "draft-pill";
+      pill.textContent = L.category;
+      draftInfo.appendChild(pill);
+    }
+    setConn(true);
   } catch (e) {
     draftInfo.textContent = "Could not read the captured draft.";
+    setConn(false);
   }
 }
 

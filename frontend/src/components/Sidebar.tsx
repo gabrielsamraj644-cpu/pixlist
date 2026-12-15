@@ -8,7 +8,8 @@ import { motion } from "framer-motion";
 import { EASE_OUT_EXPO, MOTION } from "../motion";
 import type { AppView, ConfigResponse } from "../types";
 import { useCountUp } from "../useCountUp";
-import Wordmark from "./Wordmark";
+import { PixlistLogo } from "./PixlistLogo";
+import { ThemeSwitcher } from "./ThemeSwitcher";
 
 interface SidebarProps {
   view: AppView;
@@ -19,6 +20,10 @@ interface SidebarProps {
   config: ConfigResponse | null;
   historyCount: number;
   uiVersion?: "frost" | "lusion";
+  onSetUiVersion?: (next: "frost" | "lusion") => void;
+  /** Brightness of the active interface; picks the capsule surface variant
+   *  that stays readable on the Frost sidebar gradient. */
+  brightness?: "dark" | "light";
 }
 
 type StatusTone = "ready" | "warn" | "offline";
@@ -77,6 +82,8 @@ export function Sidebar({
   config,
   historyCount,
   uiVersion = "frost",
+  onSetUiVersion,
+  brightness = "dark",
 }: SidebarProps) {
   const status = statusFor(backendOnline, config);
   const animatedHistoryCount = useCountUp(historyCount);
@@ -84,7 +91,11 @@ export function Sidebar({
   return (
     <aside className={`sidebar${mobileOpen ? " is-open" : ""}`}>
       <div className="brand">
-        <Wordmark uiVersion={uiVersion} />
+        <PixlistLogo size={28} variant="auto" showWordmark={false} />
+        <span className="brand-copy">
+          <span className="brand-name">Pixlist</span>
+          <span className="brand-sub">Resale listing studio</span>
+        </span>
         <button
           type="button"
           className="sidebar-close icon-btn"
@@ -172,6 +183,17 @@ export function Sidebar({
         </div>
       )}
 
+      {uiVersion === "frost" && onSetUiVersion && (
+        <div className="sidebar-footer sidebar-interface">
+          <span className="sidebar-interface-label">Studio Interface</span>
+          <ThemeSwitcher
+            value={uiVersion}
+            onChange={onSetUiVersion}
+            variant={brightness === "dark" ? "dark" : "light"}
+            className="sidebar-interface-switcher"
+          />
+        </div>
+      )}
     </aside>
   );
 }

@@ -14,7 +14,7 @@ import {
 import { lazy, Suspense, useRef, type ReactNode } from "react";
 import { BASE_URL } from "../api";
 import { useCountUp } from "../useCountUp";
-import Wordmark from "./Wordmark";
+import { PixlistLogo } from "./PixlistLogo";
 import {
   LusionCrosshairRail,
   LusionPillButton,
@@ -461,7 +461,7 @@ export function Dashboard({
         )}
         <div className="hero-main">
           <div className="hero-eyebrow">
-            <Wordmark uiVersion={uiVersion} variant="inline" /> · Product studio
+            <PixlistLogo size={18} variant="auto" showWordmark /> · Product studio
           </div>
           <h2
             className="hero-title"
