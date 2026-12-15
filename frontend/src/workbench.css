@@ -2539,3 +2539,135 @@ html[data-ui="lusion"] .lusion-panel-details > div:nth-child(2) {
   height: 100%;
   min-height: 0;
 }
+
+/* Stage 02/03 solid ceramic surfaces + readable type (Lusion light only;
+   the 3D fleet has exited upward by now, and these opaque sheets keep any
+   stray geometry from ever bleeding behind form text). */
+html[data-ui="lusion"][data-theme="light"] .lusion-studio-section,
+html[data-ui="lusion"][data-theme="light"] .lusion-archive {
+  position: relative;
+  z-index: 20;
+  background-color: #eff1f6;
+  padding-top: 96px;
+  padding-bottom: 80px;
+}
+
+@media (min-width: 640px) {
+  html[data-ui="lusion"][data-theme="light"] .lusion-studio-section,
+  html[data-ui="lusion"][data-theme="light"] .lusion-archive {
+    padding-top: 112px;
+  }
+}
+
+html[data-ui="lusion"][data-theme="light"] .lusion-stage-panel,
+html[data-ui="lusion"][data-theme="light"] .health-panel,
+html[data-ui="lusion"][data-theme="light"] .gen-panel,
+html[data-ui="lusion"][data-theme="light"] .editor-card,
+html[data-ui="lusion"][data-theme="light"] .preview-card,
+html[data-ui="lusion"][data-theme="light"] .lusion-archive-tile {
+  background-color: #ffffff;
+  border: 1px solid rgba(17, 17, 20, 0.12);
+  border-radius: 22px;
+  box-shadow: 0 14px 40px rgba(17, 17, 20, 0.06);
+}
+
+html[data-ui="lusion"][data-theme="light"] .lusion-stage-panel {
+  padding: 24px;
+}
+
+@media (min-width: 640px) {
+  html[data-ui="lusion"][data-theme="light"] .lusion-stage-panel {
+    padding: 28px;
+  }
+}
+
+html[data-ui="lusion"][data-theme="light"] .lusion-studio-title,
+html[data-ui="lusion"][data-theme="light"] .listing-section .section-title,
+html[data-ui="lusion"][data-theme="light"] .lusion-archive-title {
+  font-size: 30px;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  color: #111114;
+  line-height: 1.15;
+}
+
+@media (min-width: 640px) {
+  html[data-ui="lusion"][data-theme="light"] .lusion-studio-title,
+  html[data-ui="lusion"][data-theme="light"] .listing-section .section-title,
+  html[data-ui="lusion"][data-theme="light"] .lusion-archive-title {
+    font-size: 36px;
+  }
+}
+
+html[data-ui="lusion"][data-theme="light"] .health-title,
+html[data-ui="lusion"][data-theme="light"] .listing-section h3 {
+  font-size: 18px;
+  font-weight: 600;
+  color: #111114;
+  line-height: 1.3;
+}
+
+@media (min-width: 640px) {
+  html[data-ui="lusion"][data-theme="light"] .health-title,
+  html[data-ui="lusion"][data-theme="light"] .listing-section h3 {
+    font-size: 20px;
+  }
+}
+
+html[data-ui="lusion"][data-theme="light"] .section-sub,
+html[data-ui="lusion"][data-theme="light"] .health-sub,
+html[data-ui="lusion"][data-theme="light"] .health-item-detail,
+html[data-ui="lusion"][data-theme="light"] .studio-stage-sub,
+html[data-ui="lusion"][data-theme="light"] .edit-section-head p {
+  font-size: 14px;
+  line-height: 1.625;
+  color: #3f3f46;
+}
+
+html[data-ui="lusion"][data-theme="light"] .field-label {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(17, 17, 20, 0.8);
+}
+
+html[data-ui="lusion"][data-theme="light"] .lusion-studio-section .input,
+html[data-ui="lusion"][data-theme="light"] .listing-section .input {
+  font-size: 15px;
+  line-height: 1.625;
+  color: #111114;
+}
+
+html[data-ui="lusion"][data-theme="light"] .health-item-label {
+  font-size: 15px;
+  color: #111114;
+}
+
+/* Demo sample pills + "Fix this" rewrite pulse/badge */
+.demo-sample-bar {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.demo-sample-btn {
+  flex: 1 1 auto;
+}
+
+.listing-section .input {
+  transition:
+    box-shadow 1.2s ease,
+    background-color 1.2s ease;
+}
+
+.listing-section .input.fix-pulse {
+  box-shadow: 0 0 0 2px rgba(26, 56, 250, 0.35);
+  background-color: rgba(26, 56, 250, 0.03);
+}
+
+.health-rewrite-badge {
+  background: rgba(26, 56, 250, 0.08);
+  border: 1px solid rgba(26, 56, 250, 0.35);
+  color: #1a38fa;
+}

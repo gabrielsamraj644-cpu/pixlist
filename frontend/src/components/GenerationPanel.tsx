@@ -12,6 +12,7 @@ import {
 import { ProductDetailsForm } from "./ProductDetails";
 import { LusionPillButton } from "./lusion/LusionUI";
 import { DETECTION_LABELS } from "../details";
+import { DEMO_SAMPLES } from "../data/demoSamples";
 import type {
   ConfigResponse,
   GenerationStatus,
@@ -27,7 +28,7 @@ interface GenerationPanelProps {
   fileReady: boolean;
   detectedKey?: string | null;
   detectedFields?: string[];
-  onLoadSampleWeak?: () => void;
+  onLoadSampleWeak?: (kind: "jacket" | "headphones") => void;
   onLoadDemoFallback?: () => void;
   details: ProductDetails;
   onDetailsChange: (next: ProductDetails) => void;
@@ -293,15 +294,26 @@ export function GenerationPanel({
       )}
 
       {onLoadSampleWeak && (
-        <button
-          type="button"
-          className="btn btn-secondary btn-block demo-sample-btn"
-          onClick={onLoadSampleWeak}
-          disabled={isGenerating}
-        >
-          <Sparkles size={13} strokeWidth={2} aria-hidden />
-          Load sample weak listing
-        </button>
+        <div className="demo-sample-bar" role="group" aria-label="Demo samples">
+          <button
+            type="button"
+            className="btn btn-secondary demo-sample-btn"
+            onClick={() => onLoadSampleWeak("jacket")}
+            disabled={isGenerating}
+          >
+            <Sparkles size={13} strokeWidth={2} aria-hidden />
+            {DEMO_SAMPLES.jacket.label}
+          </button>
+          <button
+            type="button"
+            className="btn btn-secondary demo-sample-btn"
+            onClick={() => onLoadSampleWeak("headphones")}
+            disabled={isGenerating}
+          >
+            <Sparkles size={13} strokeWidth={2} aria-hidden />
+            {DEMO_SAMPLES.headphones.label} — {DEMO_SAMPLES.headphones.badge}
+          </button>
+        </div>
       )}
 
       <div className="generate-wrap">

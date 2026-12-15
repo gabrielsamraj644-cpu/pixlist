@@ -17,11 +17,15 @@ import {
 import { detailStatus, estimateBasis } from "../details";
 import { evaluateListingHealth } from "../healthCheck";
 import {
-  detectPriceCurrency,
   formatPrice,
   normalizePriceRange,
   parsePriceNumbers,
 } from "../price";
+import {
+  normalizeListingPrice,
+  type CurrencyCode,
+} from "../utils/currency";
+import { DEMO_SAMPLES } from "../data/demoSamples";
 import { AnimatePresence, motion } from "framer-motion";
 import { LusionPillButton } from "./lusion/LusionUI";
 import { EASE_OUT_EXPO, MOTION } from "../motion";
@@ -33,6 +37,8 @@ interface ListingResultsProps {
   listing: ProductListing;
   imageSrcs: string[];
   sample?: boolean;
+  /** Which demo sample is loaded — its per-rule rewrites drive "Fix this". */
+  sampleKind?: "jacket" | "headphones";
   demo?: boolean;
   onExported?: () => void;
   detectedKey?: string | null;
@@ -275,18 +281,24 @@ export function ListingResults({
   listing,
   imageSrcs,
   sample,
+  sampleKind,
   demo,
   onExported,
   detectedKey,
   generatedAt,
   details,
-  currency = "USD",
+  currency = "INR",
   onCurrencyChange,
   uiVersion = "frost",
 }: ListingResultsProps) {
+  // INR is enforced unless the user explicitly toggles to USD.
+  const currencyCode: CurrencyCode = currency === "USD" ? "USD" : "INR";
   const [draft, setDraft] = useState<ProductListing>(() => ({
     ...listing,
-    suggestedPrice: formatPrice(listing.suggestedPrice),
+    suggestedPrice: /\d/.test(listing.suggestedPrice)
+      ? normalizeListingPrice(listing.suggestedPrice, currencyCode)
+          .displayRange
+      : listing.suggestedPrice,
     keyFeatures: [...listing.keyFeatures],
   }));
   const [tagInput, setTagInput] = useState("");
@@ -322,6 +334,16 @@ export function ListingResults({
       window.clearTimeout(retry);
     };
   }, []);
+  // Demo-sample "Fix this" feedback: cobalt pulse on rewritten fields
+  // (1.2s) + a badge beside the score so the copy jump is obvious.
+  const [rewritePulse, setRewritePulse] = useState(false);
+  const [showRewriteBadge, setShowRewriteBadge] = useState(false);
+  useEffect(() => {
+    if (!rewritePulse) return;
+    const t = window.setTimeout(() => setRewritePulse(false), 1200);
+    return () => window.clearTimeout(t);
+  }, [rewritePulse]);
+
   const [copiedField, setCopiedField] = useState<string | null>(null);
   const copyTimer = useRef<number | null>(null);
   const [summaryCopied, setSummaryCopied] = useState(false);
@@ -520,13 +542,14 @@ export function ListingResults({
   const priceMax = priceNumbers.length ? Math.max(...priceNumbers) : 0;
   const animatedPriceMax = useCountUp(priceMax, MOTION.countUp, 0);
   const displayPrice = (() => {
-    const formatted = formatPrice(draft.suggestedPrice);
+    const formatted = /\d/.test(draft.suggestedPrice)
+      ? normalizeListingPrice(draft.suggestedPrice, currencyCode).displayRange
+      : draft.suggestedPrice;
     if (!formatted || priceMax === 0 || animatedPriceMax === priceMax)
       return formatted;
-    const currency = detectPriceCurrency(draft.suggestedPrice);
-    const symbol = currency?.symbol ?? "";
-    const suffix = currency?.code ? ` ${currency.code}` : "";
-    const locale = currency?.locale ?? "en-IN";
+    const symbol = currencyCode === "INR" ? "₹" : "$";
+    const suffix = currencyCode === "INR" ? " INR" : " USD";
+    const locale = currencyCode === "INR" ? "en-IN" : "en-US";
     const fmt = (value: number) =>
       Math.round(value).toLocaleString(locale);
     if (priceNumbers.length >= 2) {
@@ -601,13 +624,25 @@ export function ListingResults({
           dataBase64: btoa(binary),
         });
       }
+      // Autofill always speaks INR: display range + plain numeric midpoint
+      // (e.g. "₹4,200 – ₹5,200" + 4700) — never a raw USD number.
+      const normalizedPrice = /\d/.test(draft.suggestedPrice)
+        ? normalizeListingPrice(draft.suggestedPrice, "INR")
+        : null;
       window.postMessage(
         {
           type: "PIXLIST_SEND_LISTING",
           platform: exportPlatform === "generic" ? "olx" : exportPlatform,
           detectedKey: detectedKey || "",
           uiVersion,
-          listing: { ...draft, suggestedPrice: formatPrice(draft.suggestedPrice) },
+          listing: {
+            ...draft,
+            suggestedPrice: normalizedPrice
+              ? normalizedPrice.displayRange
+              : draft.suggestedPrice,
+            numericPrice: normalizedPrice ? normalizedPrice.numericMidpoint : 0,
+            currency: "INR",
+          },
           brand: details?.brand?.trim() || "",
           photos,
         },
@@ -642,6 +677,61 @@ export function ListingResults({
           ? `${base}${/[.!?]$/.test(base) ? " " : ". "}${tail}`
           : tail;
       };
+
+      // Demo samples: "Fix this" applies the sample's own rewrite for this
+      // rule (live copy rewrite — judges watch weak sentences become
+      // polished marketplace copy), with price forced through the unified
+      // INR formatter. Checks without a sample rewrite (condition-stated)
+      // fall through to the generic fix below.
+      if (sampleKind) {
+        const fixes = DEMO_SAMPLES[sampleKind].fixes;
+        let sampleApplied = false;
+        if (
+          (checkId === "title-present" || checkId === "title-specificity") &&
+          fixes.title
+        ) {
+          update("productName", fixes.title);
+          sampleApplied = true;
+        } else if (checkId === "short-description" && fixes.shortDescription) {
+          update("shortDescription", fixes.shortDescription);
+          sampleApplied = true;
+        } else if (
+          checkId === "detailed-description" &&
+          fixes.fullDescription
+        ) {
+          update("detailedDescription", fixes.fullDescription);
+          sampleApplied = true;
+        } else if (
+          (checkId === "features-count" ||
+            checkId === "features-duplicate") &&
+          fixes.keyFeatures
+        ) {
+          update("keyFeatures", fixes.keyFeatures);
+          sampleApplied = true;
+        } else if (
+          (checkId === "keywords-count" ||
+            checkId === "keywords-relevance" ||
+            checkId === "keywords-duplicate") &&
+          fixes.tags
+        ) {
+          update("keywords", fixes.tags.join(", "));
+          sampleApplied = true;
+        } else if (checkId === "price-range" && fixes.price) {
+          update(
+            "suggestedPrice",
+            normalizeListingPrice(fixes.price, currencyCode).displayRange,
+          );
+          sampleApplied = true;
+        } else if (checkId === "price-note" && fixes.pricingNote) {
+          update("suggestedPriceNote", fixes.pricingNote);
+          sampleApplied = true;
+        }
+        if (sampleApplied) {
+          setRewritePulse(true);
+          setShowRewriteBadge(true);
+          return;
+        }
+      }
 
       switch (checkId) {
         case "title-present":
@@ -763,7 +853,7 @@ export function ListingResults({
           break;
       }
     },
-    [draft, details, features, update],
+    [draft, details, features, update, sampleKind, currencyCode],
   );
 
   const download = useCallback(() => {
@@ -879,6 +969,11 @@ export function ListingResults({
               {displayScore}
               <span className="health-score-max">/100</span>
             </span>
+            {showRewriteBadge && (
+              <span className="chip health-rewrite-badge">
+                Rewrote title &amp; buyer details
+              </span>
+            )}
           </span>
         </div>
 
@@ -1159,7 +1254,7 @@ export function ListingResults({
                 </div>
                 <textarea
                   id="listing-title"
-                  className="input input-title"
+                  className={`input input-title${rewritePulse ? " fix-pulse" : ""}`}
                   rows={2}
                   value={draft.productName}
                   onChange={(event) =>
@@ -1234,7 +1329,7 @@ export function ListingResults({
                 </div>
                 <textarea
                   id="listing-description"
-                  className="input"
+                  className={`input${rewritePulse ? " fix-pulse" : ""}`}
                   rows={6}
                   value={draft.detailedDescription}
                   onChange={(event) =>
@@ -1389,10 +1484,22 @@ export function ListingResults({
                     id="listing-currency"
                     className="input currency-select"
                     value={currency}
-                    onChange={(event) =>
-                      onCurrencyChange(event.target.value)
-                    }
-                    aria-label="Pricing currency (applies on next generation)"
+                    onChange={(event) => {
+                      const next = event.target.value;
+                      onCurrencyChange(next);
+                      // Re-render the price immediately in the new currency
+                      // (INR ⇄ USD via the unified formatter, ₹50-rounded).
+                      if (/\d/.test(draft.suggestedPrice)) {
+                        update(
+                          "suggestedPrice",
+                          normalizeListingPrice(
+                            draft.suggestedPrice,
+                            next === "USD" ? "USD" : "INR",
+                          ).displayRange,
+                        );
+                      }
+                    }}
+                    aria-label="Pricing currency (updates preview instantly)"
                   >
                     {["INR", "USD", "EUR", "GBP", "AED"].map((code) => (
                       <option key={code} value={code}>
@@ -1401,7 +1508,7 @@ export function ListingResults({
                     ))}
                   </select>
                   <span className="field-label-hint">
-                    Applies on next generation
+                    Updates preview instantly
                   </span>
                 </div>
               )}

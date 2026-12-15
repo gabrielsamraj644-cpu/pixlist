@@ -452,6 +452,18 @@ export function LusionSculptureCanvas() {
       const targetScroll = Math.min(1, Math.max(0, window.scrollY / maxScroll));
       smoothScroll += (targetScroll - smoothScroll) * 0.08;
 
+      // Exit transition: the whole fleet rises, shrinks and disappears
+      // completely before Stage 02 ("Stage & generate.") scrolls into
+      // view — zero 3D geometry behind the solid studio surfaces.
+      const exitProgress = THREE.MathUtils.clamp(
+        (smoothScroll - 0.15) / 0.28,
+        0,
+        1
+      );
+      rootGroup.visible = exitProgress < 0.99;
+      rootGroup.position.y = exitProgress * 5.8;
+      rootGroup.scale.setScalar(Math.max(0.001, 1 - exitProgress * 0.85));
+
       mouse.cx += (mouse.tx - mouse.cx) * 0.05;
       mouse.cy += (mouse.ty - mouse.cy) * 0.05;
 

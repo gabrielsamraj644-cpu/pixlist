@@ -97,8 +97,10 @@ export type GenerationStatus =
       listing: ProductListing;
       exportText: string;
       generatedAt: number;
-      /** Loaded via "Load sample weak listing" (demo data, not AI output). */
+      /** Loaded via a demo sample pill (demo data, not AI output). */
       sample?: boolean;
+      /** Which built-in demo sample is loaded (drives "Fix this" rewrites). */
+      sampleKind?: "jacket" | "headphones";
       /** Loaded via demo fallback after an API failure (saved example). */
       demo?: boolean;
     }

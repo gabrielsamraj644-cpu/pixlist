@@ -82,6 +82,32 @@
     return String(Math.round(max * 100) / 100);
   }
 
+  // Autofill price for OLX/Facebook fields (INR-enforced): prefer the
+  // app-computed numericPrice midpoint (e.g. 4700 for "₹4,200 – ₹5,200");
+  // otherwise parse the midpoint of the ₹ amounts after stripping commas.
+  // A stray USD price ("$50 – $63 USD") is converted at ₹84/$ first, so a
+  // raw "63" can never land in a price field.
+  function autofillPriceNumber(listing) {
+    if (listing && isFinite(listing.numericPrice) && listing.numericPrice > 0) {
+      return String(Math.round(listing.numericPrice));
+    }
+    var priceText = (listing && listing.suggestedPrice) || "";
+    var values = (priceText.replace(/,/g, "").match(/\d+(\.\d+)?/g) || [])
+      .map(Number)
+      .filter(function (n) {
+        return !isNaN(n) && n > 0;
+      });
+    if (!values.length) return "";
+    if (/\$|\bUSD\b/i.test(priceText) && !/₹|\bINR\b/i.test(priceText)) {
+      values = values.map(function (n) {
+        return Math.max(100, Math.round((n * 84) / 50) * 50);
+      });
+    }
+    var min = Math.min.apply(null, values);
+    var max = Math.max.apply(null, values);
+    return String(Math.round(((min + max) / 2 / 50)) * 50);
+  }
+
   function fieldForLabel(texts) {
     var wanted = texts.map(function (t) {
       return t.toLowerCase();
@@ -136,5 +162,6 @@
     fillContentEditable: fillContentEditable,
     injectPhotos: injectPhotos,
     maxPriceNumber: maxPriceNumber,
+    autofillPriceNumber: autofillPriceNumber,
   };
 })();

@@ -86,11 +86,14 @@ export function LusionTiltSurface({
   className = "",
   onClick,
   maxTilt = 4,
+  disabled = false,
 }: {
   children: React.ReactNode;
   className?: string;
   onClick?: () => void;
   maxTilt?: number;
+  /** Flat steady surface: no mouse tilt, sheen or lift (form cards). */
+  disabled?: boolean;
 }) {
   const cardRef = useRef<HTMLDivElement | null>(null);
   const sheenRef = useRef<HTMLDivElement | null>(null);
@@ -191,6 +194,14 @@ export function LusionTiltSurface({
       }
     };
   }, []);
+
+  if (disabled) {
+    return (
+      <div onClick={onClick} className={`group lusion-tilt-surface ${className}`}>
+        {children}
+      </div>
+    );
+  }
 
   return (
     <div

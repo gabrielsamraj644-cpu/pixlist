@@ -319,6 +319,7 @@ export function Dashboard({
                       key={item.id}
                       className="lusion-archive-tile"
                       maxTilt={4.5}
+                      disabled
                       onClick={() => onOpenListing(item)}
                     >
                       <div className="lusion-tile-meta">

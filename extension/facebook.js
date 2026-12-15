@@ -41,7 +41,7 @@ chrome.runtime.onMessage.addListener(function (msg, sender, sendResponse) {
       'input[placeholder*="price" i]',
       'input[inputmode="numeric"]',
     ]);
-    var priceValue = core.maxPriceNumber(L.suggestedPrice || "");
+    var priceValue = core.autofillPriceNumber(L);
     if (price && priceValue) {
       core.setNative(price, priceValue);
       filled.push("price");

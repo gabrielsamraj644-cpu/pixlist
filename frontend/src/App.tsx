@@ -43,16 +43,20 @@ function StagePanel({
   enabled,
   maxTilt = 3,
   className = "",
+  noTilt = false,
   children,
 }: {
   enabled: boolean;
   maxTilt?: number;
   className?: string;
+  /** Keep the solid panel surface but disable mouse tilt (form cards). */
+  noTilt?: boolean;
   children: ReactNode;
 }) {
   return enabled ? (
     <LusionTiltSurface
       maxTilt={maxTilt}
+      disabled={noTilt}
       className={`lusion-stage-panel ${className}`}
     >
       {children}
@@ -75,6 +79,7 @@ import {
   normaliseDetails,
   productTypeForDetection,
 } from "./details";
+import { DEMO_SAMPLES } from "./data/demoSamples";
 import {
   entryToStored,
   parseStoredHistory,
@@ -98,17 +103,8 @@ const EMPTY_UPLOAD: UploadState = {
   ready: false,
 };
 
-/** Deliberately poor sample listing for the Health Check demo (labelled). */
-const SAMPLE_WEAK_LISTING: ProductListing = {
-  productName: "Nice jacket",
-  shortDescription: "A nice jacket for sale.",
-  detailedDescription: "It is a jacket that you can wear.",
-  category: "Clothing",
-  keyFeatures: ["Nice jacket", "Looks great"],
-  keywords: "",
-  suggestedPrice: "$50 USD",
-  suggestedPriceNote: "",
-};
+/** Demo samples (weak initial copy + per-rule "Fix this" rewrites, all INR)
+ *  live in ./data/demoSamples — loaded via the Stage 02 sample pills. */
 
 const SAMPLE_WEAK_DETAILS: ProductDetails = {
   ...EMPTY_DETAILS,
@@ -649,7 +645,9 @@ export default function App() {
     [upload.files.length],
   );
 
-  const effectiveCurrency = currencyPref ?? config?.currency ?? "INR";
+  // INR is the strict default everywhere; a stored toggle is honored only
+  // when the user explicitly picked another currency in the editor.
+  const effectiveCurrency = currencyPref ?? "INR";
 
   const handleCurrencyChange = useCallback((next: string) => {
     setCurrencyPref(next);
@@ -790,21 +788,46 @@ export default function App() {
     scrollToEditor();
   }, [scrollToEditor]);
 
-  const handleLoadSampleWeak = useCallback(() => {
-    setDetails(SAMPLE_WEAK_DETAILS);
-    setDetectedKey(null);
-    setDetectedFields([]);
-    detectSignatureRef.current = "";
-    setGeneration({
-      state: "done",
-      listing: SAMPLE_WEAK_LISTING,
-      exportText: "",
-      generatedAt: Date.now(),
-      sample: true,
-    });
-    setView("studio");
-    scrollToEditor();
-  }, [scrollToEditor]);
+  const handleLoadSampleWeak = useCallback(
+    (kind: "jacket" | "headphones") => {
+      const initial = DEMO_SAMPLES[kind].initial;
+      // The sample data uses display conditions ("Used - Like New"); the
+      // details form select uses the CONDITIONS vocabulary.
+      const conditionByLabel: Record<string, string> = {
+        "Used - Like New": "Like new",
+        "Used - Good": "Good",
+      };
+      const condition = conditionByLabel[initial.condition] ?? "";
+      setDetails(
+        kind === "jacket"
+          ? { ...SAMPLE_WEAK_DETAILS, condition }
+          : { ...EMPTY_DETAILS, condition },
+      );
+      setDetectedKey(null);
+      setDetectedFields([]);
+      detectSignatureRef.current = "";
+      setGeneration({
+        state: "done",
+        listing: {
+          productName: initial.title,
+          shortDescription: initial.shortDescription,
+          detailedDescription: initial.fullDescription,
+          category: initial.category,
+          keyFeatures: [...initial.keyFeatures],
+          keywords: initial.tags.join(", "),
+          suggestedPrice: initial.price,
+          suggestedPriceNote: initial.pricingNote,
+        },
+        exportText: "",
+        generatedAt: Date.now(),
+        sample: true,
+        sampleKind: kind,
+      });
+      setView("studio");
+      scrollToEditor();
+    },
+    [scrollToEditor],
+  );
 
   const handleNavigate = useCallback(
     (next: AppView) => {
@@ -1004,6 +1027,7 @@ export default function App() {
                 <StagePanel
                   enabled={uiVersion === "lusion"}
                   className="lusion-panel-photo"
+                  noTilt
                 >
                 <section
                   className="studio-stage"
@@ -1043,6 +1067,7 @@ export default function App() {
                 <StagePanel
                   enabled={uiVersion === "lusion"}
                   className="lusion-panel-details"
+                  noTilt
                 >
                 <GenerationPanel
                   generation={generation}
@@ -1073,11 +1098,12 @@ export default function App() {
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.32, ease: [0.2, 0, 0, 1] }}
                 >
-                  <StagePanel enabled={uiVersion === "lusion"} maxTilt={2.2}>
+                  <StagePanel enabled={uiVersion === "lusion"} maxTilt={2.2} noTilt>
                   <ListingResults
                     listing={generation.listing}
                     imageSrcs={upload.previews}
                     sample={generation.sample}
+                    sampleKind={generation.sampleKind}
                     demo={generation.demo}
                     onExported={recordExport}
                     generatedAt={generation.generatedAt}
@@ -1104,7 +1130,7 @@ export default function App() {
                       below. Your details and edits were not discarded.
                     </span>
                   </div>
-                  <StagePanel enabled={uiVersion === "lusion"} maxTilt={2.2}>
+                  <StagePanel enabled={uiVersion === "lusion"} maxTilt={2.2} noTilt>
                   <ListingResults
                     listing={generation.previous.listing}
                     imageSrcs={upload.previews}
